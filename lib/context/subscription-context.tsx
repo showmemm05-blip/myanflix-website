@@ -90,8 +90,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
           queryClient.getQueryData<SubscriptionPlan[]>(["subscription-plans"]) ??
           (await subscriptionService.getPlans());
         plan = plans.find((p) => p.id === planId);
-        receipt = await subscriptionService.subscribe(planId, user?.id);
+        const expectedExpiryMs = status.expiresAt ? Date.parse(status.expiresAt) : 0;
+        receipt = await subscriptionService.subscribe(planId, user?.id, expectedExpiryMs);
       } catch (err) {
+        if (err instanceof ApiError && err.status === 409) void loadStatus();
         toast.error(err instanceof ApiError ? err.message : pickSection(walletText, language).subscriptionFailed);
         throw err;
       }
@@ -114,7 +116,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       ]);
       return receipt;
     },
-    [language, loadStatus, refreshProfile, queryClient, user?.id],
+    [language, loadStatus, refreshProfile, queryClient, user?.id, status.expiresAt],
   );
 
   const value = useMemo(

@@ -13,6 +13,14 @@ export const homeText = defineSection({
   en: {
     view: "View",
     ads: "Advertisements",
+    adBadge: "Ad",
+    cinema: "MyanFlix Cinema",
+    movieNight: "Make it a movie night.",
+    exploreMovies: "Explore movies",
+    bookshelf: "MyanFlix Books",
+    nextRead: "Find your next read.",
+    exploreBooks: "Explore books",
+    onTheWay: "On the way",
     ad: (n: number) => `Ads ${n}`,
     /* ── Home: movies, series and books (owner, 2026-10-08) ─────────── */
     /** The hero region's accessible name. */
@@ -169,6 +177,14 @@ export const homeText = defineSection({
   mm: {
     view: "ကြည့်မည်",
     ads: "ကြော်ငြာများ",
+    adBadge: "ကြော်ငြာ",
+    cinema: "MyanFlix ရုပ်ရှင်",
+    movieNight: "ဒီည ရုပ်ရှင်ကြည့်ရအောင်",
+    exploreMovies: "ရုပ်ရှင်တွေ ရှာမယ်",
+    bookshelf: "MyanFlix စာအုပ်များ",
+    nextRead: "နောက်ဖတ်မယ့် စာအုပ် ရှာမယ်",
+    exploreBooks: "စာအုပ်တွေ ရှာမယ်",
+    onTheWay: "မကြာမီ",
     ad: (n: number) => `ကြော်ငြာ ${n}`,
     featuredTitles: "အထူးရွေးချယ်ထားသော ဇာတ်ကားများ",
     featuredKicker: "အထူးရွေးချယ်ထားသည်",

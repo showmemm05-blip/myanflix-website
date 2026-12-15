@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 340" preserveAspectRatio="xMidYMid meet">
+<defs>
+<linearGradient id="mf-gold" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#a35526"/><stop offset=".12" stop-color="#ffc78e"/><stop offset=".32" stop-color="#fff4d3"/><stop offset=".7" stop-color="#d49758"/><stop offset="1" stop-color="#ffddae"/></linearGradient>
+      <linearGradient id="mf-ruby" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#e12e43"/><stop offset=".28" stop-color="#910416"/><stop offset=".53" stop-color="#e74e42"/><stop offset=".83" stop-color="#8d0617"/><stop offset="1" stop-color="#520716"/></linearGradient>
+      <linearGradient id="mf-midnight" x1=".1" y1=".15" x2=".9" y2=".64"><stop stop-color="#45414e"/><stop offset=".34" stop-color="#171421"/><stop offset=".64" stop-color="#34313d"/><stop offset="1" stop-color="#181623"/></linearGradient>
+      <pattern id="mf-stripes" width="9" height="12" patternUnits="userSpaceOnUse"><path d="M1 0V12M3 0V12M8 0V12" stroke="#301b13"/><path d="M5.5 0V12" stroke="#301b13" stroke-width="2"/></pattern>
+      <pattern id="mf-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V4" stroke="#fdf1c0" opacity=".15"/></pattern>
+      <path id="mf-stub" d="M10 0H251a9 9 0 0 0 18 0H334Q344 0 344 10V58a19 19 0 0 0 0 38v48q0 10-10 10h-65a9 9 0 0 0-18 0H10Q0 154 0 144V96a19 19 0 0 0 0-38V10Q0 0 10 0Z"/>
+      <g id="mf-ticket-print">
+        <path d="M10 9H242V145H10V104Q47 77 10 50Z" fill="none" stroke-width="1.4" stroke="url(#mf-gold)"/>
+        <path d="M16 15H236V139H16V106Q54 77 16 48Z" stroke="url(#mf-gold)" stroke-width=".6" fill="none"/>
+        <path d="M260 14V141" stroke="#fee0ae" stroke-dasharray="4 4"/>
+        <g font-family="Arial,sans-serif" fill="url(#mf-gold)" text-anchor="middle">
+          <text x="129" y="45" font-weight="bold" font-size="12" letter-spacing="6">CINEMA</text>
+          <path d="M56 57V99" stroke="#f12130" stroke-width="7" stroke-linecap="round"/>
+          <text x="144" y="91" font-size="38" font-weight="900" letter-spacing="-2">MyanFlix</text>
+          <text x="129" y="121" font-size="11" font-weight="700" letter-spacing="4">★  ADMIT ONE  ★</text>
+        </g>
+        <g transform="translate(278 135) rotate(-90)">
+          <rect width="116" height="38" fill="url(#mf-gold)" rx="2"/>
+          <rect x="6" y="4" width="104" height="21" fill="url(#mf-stripes)"/>
+          <text x="58" y="34" font-size="7.5" letter-spacing="2" font-family="monospace" text-anchor="middle" fill="#280e0d">M F  0 3 7 6 9 1</text>
+        </g>
+      </g>
+</defs>
+<g transform="translate(69 58) rotate(13 172 77)">
+          <use href="#mf-stub" y="4" fill="#601925"/><use href="#mf-stub" fill="url(#mf-ruby)" stroke="#fdac8b" stroke-width="1.3"/><use href="#mf-stub" fill="url(#mf-hatch)"/><use href="#mf-ticket-print"/>
+        </g>
+        <g transform="translate(107 119) rotate(-14 172 77)">
+          <use href="#mf-stub" y="4" fill="#735640"/><use href="#mf-stub" fill="url(#mf-midnight)" stroke="url(#mf-gold)" stroke-width="1.5"/><use href="#mf-stub" fill="url(#mf-hatch)" opacity=".52"/><use href="#mf-ticket-print"/>
+        </g>
+</svg>

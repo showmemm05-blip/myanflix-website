@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowUpRight, Crown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 
 import { Artwork } from "@/components/system/Artwork";
+import { loginHref } from "@/lib/auth/return-to";
 import { useLanguage } from "@/lib/context/language-context";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -17,6 +18,7 @@ import type { Book } from "@/types/book";
 import type { Movie } from "@/types/movie";
 import { HomeComingSoon } from "./HomeComingSoon";
 import { isPromoLive, promoText, promoAction, type HomeShowcase } from "./showcase-model";
+import "./cinema.css";
 
 const SubscribeDialog = dynamic(() =>
   import("@/components/dialogs/SubscribeDialog").then((module) => module.SubscribeDialog),
@@ -30,14 +32,18 @@ interface FrameSlide {
   href?: string;
   caption?: string | null;
   action?: ReactNode;
+  kicker?: string | null;
+  /** Desktop replaces the two placeholder ads only when no campaign is live. */
+  feature?: { kind: "cinema" | "books"; title: string; action: string; href: string };
+  fallback?: "movie" | "book";
 }
 
 function FrameCarousel({
-  label, slides, className, heading, empty,
+  label, slides, kind, heading, empty,
 }: {
   label: string;
   slides: FrameSlide[];
-  className?: string;
+  kind: "ad" | "movies" | "books";
   heading?: ReactNode;
   empty?: ReactNode;
 }) {
@@ -53,6 +59,8 @@ function FrameCarousel({
   const count = slides.length;
   const current = count ? selected % count : 0;
   const slide = slides[current];
+  const isAd = kind === "ad";
+  const feature = slide?.feature;
 
   useEffect(() => {
     if (!frame.current || typeof IntersectionObserver === "undefined") return;
@@ -73,7 +81,9 @@ function FrameCarousel({
     <section
       ref={frame}
       aria-label={label}
-      className={cn("app-home-card touch-pan-y", className)}
+      data-feature={feature?.kind}
+      data-fallback={slide?.fallback}
+      className={`app-home-card touch-pan-y app-home-${kind}`}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
@@ -107,30 +117,58 @@ function FrameCarousel({
       {slide ? (
         <>
           <Artwork src={slide.picture} seed={slide.title} variant="landscape"
-            sizes="(max-width: 719px) 92vw, 55vw" priority={className === "app-home-ad" && current === 0} zoomOnHover={false} />
-          {className !== "app-home-ad" && (
-            <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ground/90 via-ground/12 to-ground/46" />
+            sizes={isAd ? "(max-width: 1440px) 92vw, 1328px" : "(max-width: 719px) 92vw, 30vw"}
+            priority={isAd && current === 0} zoomOnHover={false} />
+          {!isAd && (
+            <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ground/90 via-ground/12 to-ground/46 desk:hidden" />
           )}
+          {isAd && <span className="app-home-badge hidden desk:block">{home.adBadge}</span>}
           {slide.href && <Link className="app-home-art-link" href={slide.href} aria-label={slide.title} />}
           <div className={cn("app-home-card-copy", slide.href && "pointer-events-none")}>
-            <p className="line-clamp-2 text-[26px] leading-tight font-black text-white desk:text-[32px]">{slide.title}</p>
+            {slide.kicker && <span className="app-home-kicker hidden desk:flex">{slide.kicker}</span>}
+            <p className="app-home-title line-clamp-2 text-[26px] leading-tight font-black text-white">
+              {feature ? (
+                <>
+                  <span className="desk:hidden">{slide.title}</span>
+                  <span className="hidden desk:inline">{feature.title}</span>
+                </>
+              ) : slide.title}
+            </p>
             {slide.caption && <p className="mt-1 line-clamp-2 text-sm text-fg-body">{slide.caption}</p>}
+            {feature && (
+              <Link className="mq-press hidden desk:inline-flex" href={feature.href} prefetch={false}>
+                {feature.action}<ArrowRight size={18} aria-hidden />
+              </Link>
+            )}
             {slide.action}
           </div>
         </>
       ) : (
-        <div className="absolute inset-0">
+        <div className={cn("absolute inset-0", kind === "books" && "desk:hidden")}>
           <Artwork src={`${art}/movie-cinema.jpg`} seed={label} variant="landscape" sizes="60vw" zoomOnHover={false} />
           <div className="absolute inset-0 bg-ground/55" />
           <div className="app-home-card-copy text-sm font-semibold">{empty}</div>
         </div>
       )}
       {heading && <div className="app-home-card-heading">{heading}</div>}
+      {isAd && count > 1 && (
+        <div className="app-home-arrows hidden desk:flex">
+          <button type="button" aria-label={home.previousSlide} onClick={() => setSelected((current + count - 1) % count)}>
+            <ChevronLeft size={21} aria-hidden />
+          </button>
+          <button type="button" aria-label={home.nextSlide} onClick={() => setSelected((current + 1) % count)}>
+            <ChevronRight size={21} aria-hidden />
+          </button>
+        </div>
+      )}
       {count > 1 && <div className="app-card-pager" role="group" aria-label={home.slides}>
         {slides.map((option, index) => (
-          <button key={option.key} type="button" aria-current={index === current} onClick={() => setSelected(index)}
-            aria-label={home.slideName(option.title, index + 1, count)}>
+          <button key={option.key} type="button" aria-current={index === current} onClick={() => setSelected(index)}>
             <span aria-hidden />
+            <span className="sr-only">
+              <span className={option.feature && "desk:hidden"}>{home.slideName(option.title, index + 1, count)}</span>
+              {option.feature && <span className="hidden desk:inline">{home.slideName(option.feature.title, index + 1, count)}</span>}
+            </span>
           </button>
         ))}
       </div>}
@@ -179,25 +217,36 @@ export function AppHomeCards({
     return {
       key: promo.id,
       title: copy.title,
+      kicker: copy.kicker,
       caption: copy.body,
       picture: promo.imageUrl ?? `${art}/ad-${index % 2 ? "glass" : "curtain"}.jpg`,
       action: control,
     };
-  }) : ["curtain", "glass"].map((scene, index) => ({
-    key: scene,
-    title: home.ad(index + 1),
-    picture: `${art}/ad-${scene}.jpg`,
-  }));
-  const movieSlides = (movies ?? []).slice(0, 5).map((movie) => ({
+  }) : [
+    {
+      key: "curtain", title: home.ad(1), picture: `${art}/ad-curtain.jpg`, kicker: home.cinema,
+      feature: { kind: "cinema", title: home.movieNight, action: home.exploreMovies, href: "/media/movies" },
+    },
+    {
+      key: "glass", title: home.ad(2), picture: `${art}/ad-glass.jpg`, kicker: home.bookshelf,
+      feature: {
+        kind: "books", title: home.nextRead, action: home.exploreBooks,
+        href: member ? "/media/books" : loginHref("/media/books"),
+      },
+    },
+  ];
+  const movieSlides: FrameSlide[] = (movies ?? []).slice(0, 5).map((movie) => ({
     key: movie.id,
     title: movie.title,
     picture: movie.coverUrl ?? movie.posterUrl ?? `${art}/movie-cinema.jpg`,
+    fallback: movie.coverUrl || movie.posterUrl ? undefined : "movie",
     href: `/movie/${movie.id}`,
   }));
-  const bookSlides = (books ?? []).slice(0, 5).map((book) => ({
+  const bookSlides: FrameSlide[] = (books ?? []).slice(0, 5).map((book) => ({
     key: book.id,
     title: book.title,
     picture: book.coverUrl ?? `${art}/ad-glass.jpg`,
+    fallback: book.coverUrl ? undefined : "book",
     caption: book.author,
     href: `/books/${book.id}`,
   }));
@@ -207,35 +256,47 @@ export function AppHomeCards({
         <h2 className="text-[30px] leading-tight font-black text-white">{title}</h2>
         {sub && <div className="mt-0.5 text-xs text-fg-body">{sub}</div>}
       </div>
-      <Link href={href} className={chip}>{shell.seeAll}<ArrowUpRight size={14} aria-hidden /></Link>
+      <Link href={href} className={chip} aria-label={`${shell.seeAll} · ${title}`}>
+        <span className="desk:hidden">{shell.seeAll}</span><ArrowUpRight size={14} aria-hidden />
+      </Link>
     </>
   );
 
   return (
-    <div className="app-home app-content-width mq-rise">
+    <div className="app-home app-content-width mq-rise" lang={language === "mm" ? "my" : "en"}>
       <h1 className="sr-only">{t.nav.home}</h1>
       <div className="app-home-grid">
-        <FrameCarousel label={home.ads} slides={ads} className="app-home-ad" />
+        <FrameCarousel label={home.ads} slides={ads} kind="ad" />
         <div className="app-home-side">
-          <FrameCarousel label={media.featuredMovies} slides={movieSlides}
-            heading={heading(t.nav.movies, "/media/movies", media.recentlyAdded)}
+          <FrameCarousel label={media.featuredMovies} slides={movieSlides} kind="movies"
+            heading={heading(t.nav.movies, "/media/movies", <span className="desk:hidden">{media.recentlyAdded}</span>)}
             empty={moviesFailed ? <button type="button" className={chip} onClick={retryMovies}>{t.common.retry}</button> : moviesLoading ? "…" : media.noMoviesMatch} />
-          {member && <FrameCarousel label={media.featuredBooks} slides={bookSlides} className="app-home-books"
+          {member && <FrameCarousel label={media.featuredBooks} slides={bookSlides} kind="books"
             heading={heading(t.search.books, "/media/books", <span className="flex items-center gap-1.5 text-gold"><Crown size={13} aria-hidden />{t.badges.premium}</span>)} />}
+          <section className="app-home-card app-home-lottery">
+            <Artwork src={`${art}/lottery-lotus.jpg`} seed={shell.lottery} variant="landscape" sizes="(max-width: 719px) 92vw, 30vw" zoomOnHover={false} />
+            <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ground/70 to-transparent desk:hidden" />
+            <div className="app-home-card-heading">
+              <h2 className="text-[30px] leading-tight font-black text-white">{shell.lottery}</h2>
+              <Link href="/lottery" className={chip} aria-label={`${home.view} · ${shell.lottery}`}>
+                <span className="desk:hidden">{home.view}</span><ArrowUpRight size={14} aria-hidden />
+              </Link>
+            </div>
+          </section>
+          {showcase.settings.gamesTeaserEnabled && (
+            <section className="app-home-card app-home-games hidden desk:block">
+              <div className="app-home-card-heading">
+                <div>
+                  <h2>{home.games}</h2>
+                  <p>{showcase.settings.gamesTeaserDateText || home.onTheWay}</p>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </div>
-      <div className="app-home-lower">
-        <section className="app-home-card app-home-lottery">
-          <Artwork src={`${art}/lottery-lotus.jpg`} seed={shell.lottery} variant="landscape" sizes="(max-width: 719px) 92vw, 40vw" zoomOnHover={false} />
-          <div aria-hidden className="absolute inset-0 bg-linear-to-t from-ground/70 to-transparent" />
-          <div className="app-home-card-heading">
-            <h2 className="text-[30px] leading-tight font-black text-white">{shell.lottery}</h2>
-            <Link href="/lottery" className={chip}>{home.view}<ArrowUpRight size={14} aria-hidden /></Link>
-          </div>
-        </section>
-        <div className="app-home-coming min-w-0">
-          <HomeComingSoon promos={showcase.comingSoon} settings={showcase.settings} onSubscribe={openSubscribe} />
-        </div>
+      <div className="app-home-coming min-w-0">
+        <HomeComingSoon promos={showcase.comingSoon} settings={showcase.settings} onSubscribe={openSubscribe} />
       </div>
       {subscribeMounted && <SubscribeDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
@@ -60,6 +60,7 @@ export function SubscribeDialog({
   const w = useSection(walletText);
   const shell = useSection(shellText);
   const { subscribe, isSubscribed, expiresAt } = useSubscription();
+  const subscribing = useRef(false);
   const [subscribingPlanId, setSubscribingPlanId] = useState<string | null>(null);
   const [pickedPlanId, setPickedPlanId] = useState<string | null>(null);
   const [done, setDone] = useState<SubscribeDone | null>(null);
@@ -121,6 +122,8 @@ export function SubscribeDialog({
 
   const handleSubscribe = async (planId: string) => {
     const plan = plans?.find((p) => p.id === planId);
+    if (subscribing.current) return;
+    subscribing.current = true;
     setSubscribingPlanId(planId);
     try {
       const receipt = await subscribe(planId);
@@ -139,6 +142,7 @@ export function SubscribeDialog({
       void pending.refetch();
       // subscribe() already surfaces a toast on failure
     } finally {
+      subscribing.current = false;
       setSubscribingPlanId(null);
     }
   };

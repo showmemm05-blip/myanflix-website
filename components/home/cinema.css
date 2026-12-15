@@ -1,0 +1,234 @@
+/* Only the desktop layout changes. The same carousel owns swipe, paging and autoplay. */
+@media (min-width: 45rem) {
+  .app-home {
+    --cinema-edge: clamp(14px, 1.65vw, 24px);
+    --cinema-inset: 5.6%;
+  }
+  .app-home .app-home-card {
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  .app-home .app-home-card::after {
+    border-color: #ffffff1f;
+    border-top-color: #ffffff35;
+  }
+  .app-home .app-home-ad {
+    display: flex;
+    align-items: center;
+    padding-block: 40px 60px;
+  }
+  .app-home-ad::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(90deg, #100610de, #11061070 48%, transparent 85%);
+    pointer-events: none;
+  }
+  .app-home-ad[data-feature]::before {
+    background:
+      url("/art/home/cinema-tickets.svg") right 4% center / 54% 100% no-repeat,
+      linear-gradient(90deg, #110109c7, #25020b38 54%, transparent);
+  }
+  .app-home-ad[data-feature="books"]::before {
+    background:
+      url("/art/home/books.svg") right 12% center / 42% 90% no-repeat,
+      radial-gradient(ellipse 54% 180% at 69% 33%, #636ba6, transparent 85%), #101222;
+  }
+  .app-home-ad .app-home-badge {
+    position: absolute;
+    inset: var(--cinema-edge) var(--cinema-edge) auto auto;
+    z-index: 2;
+    padding: 2px 7px;
+    border: 1px solid #ffffff42;
+    border-radius: 6px;
+    background: #09090c66;
+    color: #fffdf9;
+    font-size: 12px;
+  }
+  .app-home .app-home-ad .app-home-card-copy {
+    position: relative;
+    inset: auto;
+    width: 58%;
+    margin-left: var(--cinema-inset);
+    text-shadow: none;
+    overflow-wrap: anywhere;
+  }
+  .app-home .app-home-ad[data-feature] .app-home-card-copy { width: 40%; }
+  .app-home-ad .app-home-kicker {
+    align-items: center;
+    gap: .85em;
+    margin-bottom: 1.25em;
+    color: #ffdfd1;
+    font-size: clamp(11px, 1vw, 14px);
+    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: .17em;
+  }
+  .app-home-kicker::before {
+    content: "";
+    width: 2em;
+    height: 2px;
+    flex: none;
+    background: #ff655f;
+  }
+  .app-home-ad .app-home-title {
+    font-size: clamp(34px, 4.3vw, 64px);
+    font-weight: 850;
+    letter-spacing: -.045em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  .app-home-ad[data-feature] .app-home-title {
+    display: block;
+    max-width: 11ch;
+    font-size: clamp(36px, 5vw, 72px);
+  }
+  .app-home[lang="my"] .app-home-ad .app-home-title {
+    max-width: none;
+    font-size: clamp(26px, 3.4vw, 48px);
+    line-height: 1.55;
+    letter-spacing: normal;
+  }
+  .app-home[lang="my"] .app-home-kicker { letter-spacing: normal; }
+  .app-home-ad .app-home-card-copy :is(a, button) {
+    align-items: center;
+    gap: .75em;
+    max-width: 100%;
+    margin-top: clamp(16px, 2vw, 28px);
+    padding: .85em 1.42em;
+    background: white;
+    border-radius: 999px;
+    border: none;
+    color: var(--mq-ground, #09090c);
+    font-size: clamp(14px, 1.28vw, 18px);
+    line-height: 1.45;
+    font-weight: 750;
+  }
+  .app-home-ad .app-home-card-copy :is(a, button):hover { background: #f3e7e7; }
+  .app-home-ad .app-home-arrows {
+    position: absolute;
+    right: var(--cinema-edge);
+    bottom: var(--cinema-edge);
+    gap: 10px;
+    z-index: 2;
+  }
+  .app-home-arrows button, .app-home-side .app-home-card-heading a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: #140f198c;
+    border: 1px solid #ffffff50;
+    border-radius: 50%;
+    color: white;
+    cursor: pointer;
+    transition: background .18s;
+  }
+  .app-home-arrows button:hover, .app-home-side .app-home-card-heading a:hover { background: #ffffff42; }
+  .app-home-ad .app-card-pager {
+    inset: auto auto calc(var(--cinema-edge) + 4px) calc(var(--cinema-inset) - 6px);
+  }
+  .app-home-ad .app-card-pager button { width: 24px; }
+  .app-home-ad .app-card-pager button[aria-current="true"] { width: 36px; }
+  .app-home-ad .app-card-pager button[aria-current="true"] > span[aria-hidden] { width: 24px; }
+
+  /* Equal columns automatically expand when Books or Games is absent. */
+  .app-home-side .app-home-card {
+    min-height: clamp(186px, 21vw, 280px);
+    background-color: #16161c;
+  }
+  .app-home-side .app-home-card::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(0deg, #06060bf2, #08080c99 27%, transparent 60%);
+  }
+  .app-home-side .app-home-card[data-fallback] > img,
+  .app-home-side .app-home-books .app-home-card-copy { display: none; }
+  .app-home-side [data-fallback="movie"] { background: center / cover url("/art/home/road.svg"); }
+  .app-home-side .app-home-books {
+    background:
+      url("/art/home/books.svg") center 8% / 94% 87% no-repeat,
+      radial-gradient(at 60% 20%, #6979b4, #212243 66%);
+  }
+  .app-home-side .app-home-games {
+    background:
+      url("/art/home/gamepad.svg") center 4% / 100% 84% no-repeat,
+      radial-gradient(at 50% 0%, #902734, #3c0b1c 66%);
+  }
+  .app-home-side .app-home-card-heading {
+    inset: auto var(--cinema-edge) var(--cinema-edge);
+    align-items: center;
+    gap: 4px;
+    text-shadow: none;
+  }
+  .app-home-side .app-home-card-heading h2 {
+    color: white;
+    font-weight: 800;
+    font-size: clamp(18px, 2.15vw, 30px);
+    line-height: 1.3;
+    letter-spacing: -.04em;
+  }
+  .app-home[lang="my"] .app-home-card-heading h2 {
+    font-size: clamp(16px, 1.8vw, 26px);
+    letter-spacing: normal;
+    line-height: 1.6;
+  }
+  .app-home-side .app-home-card-heading a {
+    background: #ffffff1a;
+    width: clamp(34px, 3.2vw, 44px);
+    min-height: 0;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .app-home-side .app-home-card-heading a svg { width: 50%; height: 50%; }
+  .app-home-side .app-home-card-heading :is(p, .text-gold), .app-home-movies .app-home-title {
+    font-size: clamp(12px, 1.2vw, 16px);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .app-home-games .app-home-card-heading p { color: #eeeef6; overflow-wrap: anywhere; }
+  .app-home-movies .app-home-card-heading h2 { padding-bottom: clamp(20px, 2vw, 26px); }
+  .app-home .app-home-movies .app-home-card-copy {
+    inset: auto calc(var(--cinema-edge) + 46px) var(--cinema-edge) var(--cinema-edge);
+    text-shadow: none;
+    z-index: 2;
+  }
+  .app-home-movies .app-home-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #eeeef6; }
+  .app-home-movies > .absolute .app-home-card-copy { inset: 15px 15px auto; }
+  .app-home-side .app-home-lottery .app-home-card-heading,
+  .app-home-side .app-home-books:not(:has(.app-home-art-link)) .app-home-card-heading {
+    inset: 0;
+    align-items: end;
+    padding: var(--cinema-edge);
+  }
+  .app-home-lottery .app-home-card-heading a::after,
+  .app-home-books:not(:has(.app-home-art-link)) .app-home-card-heading a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .app-home-side .app-card-pager {
+    inset: 10px 0 auto;
+    justify-content: center;
+    transition: opacity .2s;
+  }
+  .app-home-side .app-card-pager button { width: 28px; height: 28px; background: #08080b80; }
+  .app-home-side .app-card-pager button:first-child { border-radius: 99px 0 0 99px; }
+  .app-home-side .app-card-pager button:last-child { border-radius: 0 99px 99px 0; }
+  .app-home-side .app-card-pager button > span[aria-hidden] { width: 5px; height: 5px; }
+  .app-home-side .app-card-pager button[aria-current=true] > span[aria-hidden] { width: 14px; }
+  .app-home-coming > section > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+}
+
+@media (min-width: 45rem) and (hover: hover) and (pointer: fine) {
+  .app-home-side .app-home-card:not(:hover, :focus-within) .app-card-pager { opacity: 0; }
+}
+@media (min-width: 45rem) and (prefers-reduced-motion: no-preference) {
+  .app-home-side .app-home-card:hover > img { transform: scale(1.045); }
+  .app-home-ad .app-home-card-copy :is(a, button):hover { transform: translateY(-2px); }
+}

@@ -39,7 +39,7 @@ export function TopBarHeader() {
 
   return (
     <header className={cn(
-      "app-top-bar mx-auto flex h-[72px] w-full max-w-[1512px] items-center gap-[clamp(16px,2.5vw,40px)] px-gutter",
+      "app-top-bar mx-auto flex h-[72px] w-full max-w-[var(--mq-shell-width)] items-center gap-[clamp(16px,2.5vw,40px)] px-gutter",
       hasPhoneScreenHeader(pathname) && "max-desk:hidden!",
     )}>
       <Brand className={phoneHeading ? "max-desk:hidden" : undefined} />

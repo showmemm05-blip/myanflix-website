@@ -10,6 +10,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import {
   authService,
+  type AuthTokens,
   type GoogleLoginInput,
   type OtpPurpose,
   type OtpVerifyProof,
@@ -54,6 +55,7 @@ interface AuthContextValue {
    * Step 3: verifies the code, logging into the existing account (proof =
    * the step token) or creating one (proof = the chosen password).
    */
+  confirmSwitch: (switchToken: string) => Promise<void>;
   verifyOtp: (phone: string, code: string, proof: OtpVerifyProof) => Promise<void>;
   /** Forgot password (H-8): code from requestOtp(phone, "password_reset") + the new password. Opens no session. */
   resetPassword: (phone: string, code: string, newPassword: string) => Promise<void>;
@@ -206,8 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authService.requestOtp(phone, purpose);
   };
 
-  const verifyOtp = async (phone: string, code: string, proof: OtpVerifyProof) => {
-    const { accessToken, refreshToken } = await authService.verifyOtp(phone, code, proof);
+  const acceptSession = async ({ accessToken, refreshToken }: AuthTokens) => {
     tokenStore.setTokens(accessToken, refreshToken);
     connectSocket(accessToken);
     await loadProfile();
@@ -217,12 +218,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authService.resetPassword(phone, code, newPassword);
   };
 
-  const loginWithGoogle = async (input: GoogleLoginInput) => {
-    const { accessToken, refreshToken } = await authService.loginWithGoogle(input);
-    tokenStore.setTokens(accessToken, refreshToken);
-    connectSocket(accessToken);
-    await loadProfile();
-  };
+  const verifyOtp = async (phone: string, code: string, proof: OtpVerifyProof) =>
+    acceptSession(await authService.verifyOtp(phone, code, proof));
+
+  const loginWithGoogle = async (input: GoogleLoginInput) =>
+    acceptSession(await authService.loginWithGoogle(input));
+
+  const confirmSwitch = async (switchToken: string) =>
+    acceptSession(await authService.confirmSwitch(switchToken));
 
   const logout = () => {
     const refreshToken = tokenStore.getRefreshToken();
@@ -247,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyPassword,
         requestOtp,
         verifyOtp,
+        confirmSwitch,
         resetPassword,
         loginWithGoogle,
         logout,

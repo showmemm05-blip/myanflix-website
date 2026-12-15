@@ -71,6 +71,7 @@
 
   /* Layout. --shell-bar-h is rewritten by the AppShell (it measures the
      sticky bar, chip strip included); the fallback is the desktop bar. */
+  --mq-shell-width: 1512px;
   --mq-gutter: clamp(16px, 4vw, 56px);
   --shell-bar-h: 72px;
   --shell-dock-clear: 0px;

@@ -39,7 +39,9 @@ import {
 } from "@/lib/i18n/sections/auth";
 import { authErrorMessage, isStepTokenRefusal } from "@/lib/auth/auth-errors";
 import { handedOffPhoneOrEmpty, handOffPhone } from "@/lib/auth/phone-handoff";
-import { ApiError } from "@/services/api/apiClient";
+import { ApiError, type SessionSwitch } from "@/services/api/apiClient";
+import { authService } from "@/services/api/authService";
+import { SessionSwitchDialog } from "./SessionSwitchDialog";
 import {
   phoneResolver,
   otpCodeResolver,
@@ -107,6 +109,7 @@ export function PhoneAuthForm({
     requestOtp,
     verifyOtp,
     loginWithGoogle,
+    confirmSwitch,
   } = useAuth();
   const { t } = useLanguage();
   const a = useSection(authText);
@@ -115,6 +118,8 @@ export function PhoneAuthForm({
   const [step, setStep] = useState<"phone" | "password" | "method" | "code">(
     "phone",
   );
+  const [pendingSwitch, setPendingSwitch] = useState<SessionSwitch | null>(null);
+  const verifyingCode = useRef(false);
   const [phone, setPhone] = useState("");
   const [isNewAccount, setIsNewAccount] = useState(false);
   // Only meaningful for a new account — carried forward to the final OTP
@@ -283,6 +288,8 @@ export function PhoneAuthForm({
   };
 
   const onSubmitCode = async (values: OtpCodeValues) => {
+    if (pendingSwitch || verifyingCode.current) return;
+    verifyingCode.current = true;
     clearError();
     try {
       await verifyOtp(
@@ -294,6 +301,12 @@ export function PhoneAuthForm({
       );
       router.push(returnTo ?? "/");
     } catch (err) {
+      if (err instanceof ApiError && err.sessionSwitch) {
+        codeForm.reset();
+        stepTokenRef.current = null;
+        setPendingSwitch(err.sessionSwitch);
+        return;
+      }
       if (!isNewAccount && isStepTokenRefusal(err)) {
         // H-6: the proof of the password step expired (10 minutes) or no
         // longer matches (the password changed meanwhile). The server
@@ -306,6 +319,8 @@ export function PhoneAuthForm({
         return;
       }
       showError(authErrorMessage(err, t));
+    } finally {
+      verifyingCode.current = false;
     }
   };
 
@@ -314,7 +329,7 @@ export function PhoneAuthForm({
     // the phone check is still in flight is ignored, so two sign-in requests
     // can never race — the button's native disabled covers the click, this
     // covers a popup that was already open when the phone check started.
-    if (googleInFlight.current || phoneForm.formState.isSubmitting) return;
+    if (pendingSwitch || googleInFlight.current || phoneForm.formState.isSubmitting) return;
     googleInFlight.current = true;
     setGoogleBusy(true);
     clearError();
@@ -324,6 +339,12 @@ export function PhoneAuthForm({
       // code step after a successful verify.
       router.push(returnTo ?? "/");
     } catch (err) {
+      googleInFlight.current = false;
+      setGoogleBusy(false);
+      if (err instanceof ApiError && err.sessionSwitch) {
+        setPendingSwitch(err.sessionSwitch);
+        return;
+      }
       showError(
         err instanceof ApiError
           ? err.status === 503
@@ -332,8 +353,6 @@ export function PhoneAuthForm({
           : t.auth.googleFailed,
         true,
       );
-      googleInFlight.current = false;
-      setGoogleBusy(false);
     }
   };
 
@@ -679,6 +698,22 @@ export function PhoneAuthForm({
         />
       </div>}
       {content}
+      {pendingSwitch && (
+        <SessionSwitchDialog
+          currentPlatform={pendingSwitch.currentPlatform}
+          onConfirm={async () => {
+            await confirmSwitch(pendingSwitch.switchToken);
+            router.push(returnTo ?? "/");
+          }}
+          onDismiss={(expired) => {
+            setPendingSwitch(null);
+            changePhone();
+            if (expired) showError(t.auth.deviceSwitch.expired);
+            // The server also expires this proof if the browser is offline.
+            else void authService.cancelSwitch(pendingSwitch.switchToken).catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }

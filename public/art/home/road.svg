@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="mf-day" x2="0" y2="1"><stop stop-color="#208d84"/><stop offset=".61" stop-color="#f8e6b7"/><stop offset="1" stop-color="#255f5a"/></linearGradient>
+</defs>
+<rect width="400" height="240" fill="url(#mf-day)"/><circle cx="170" cy="90" r="52" fill="#fff3bd"/>
+        <path d="M0 100L61 88L90 110L122 101L165 130L203 114L227 117L268 87L302 111L360 82L400 95V240H0" fill="#658b72"/>
+        <path d="M0 65L80 118L166 139L218 132L289 115L400 59V240H0" fill="#28665b"/>
+        <path d="M0 96Q112 148 210 140T400 96V240H0" fill="#14413d"/>
+        <path d="M-50 200L186 139L218 139L450 200V240H0" fill="#51746a"/>
+        <path d="M80 240L194 139L199 139L96 240M300 240L205 139H208L320 240" fill="#ddd8a2"/>
+        <g fill="#143c36"><path d="M64 143Q54 47 98 14Q65 55 72 142M335 144Q345 78 316 33Q352 68 343 143"/>
+        <path id="mf-palm" d="M97 20Q58 -10 34 42Q65 17 97 20Q36 33 50 80Q61 35 97 20Q79 57 104 74Q92 40 97 20Q140 32 150 58Q146 14 97 20Q133 4 166 22Q116 -14 97 20Q94 -16 57 -18Q86 2 97 20"/>
+        <use href="#mf-palm" transform="translate(395 20) scale(-.8 .8)"/></g>
+        <path d="M6 171Q211 148 380 168" stroke="#f0e2aa" stroke-width="1" opacity=".5"/>
+        <g transform="translate(107 86) scale(.95)">
+          <ellipse cx="100" cy="86" rx="105" ry="7" fill="#071d20" opacity=".7"/>
+          <path d="M13 43L52 37L66 8Q72 3 127 5L139 9L154 35L189 41L193 74L7 73Z" fill="#71bbb1" stroke="#163b40" stroke-width="2"/>
+          <path d="M59 37L71 10L131 11L146 35Z" fill="#17444b"/><path d="M76 11L66 35H120L104 11" fill="#398582"/><path d="M17 44L77 49L189 42M60 33L145 32" stroke="#ffedc0" stroke-width="3"/>
+          <g fill="#182b2e" stroke="#fff1d5" stroke-width="4"><circle cx="43" cy="72" r="15"/><circle cx="155" cy="72" r="15"/></g><circle cx="43" cy="72" r="6" fill="#999281"/><circle cx="155" cy="72" r="6" fill="#999281"/><path d="M7 68H25M60 69H137M172 68H195" stroke="#ecd8af" stroke-width="4"/><rect x="5" y="41" width="10" height="18" rx="2" fill="#e14c39"/>
+        </g>
+</svg>

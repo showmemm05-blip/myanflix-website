@@ -28,7 +28,7 @@ const MAX_LINES = 50;
 const NUMBER = /^\d{6}$/;
 const confirmedRefusals = new Set([
   "LOTTERY_DRAW_NOT_FOUND", "LOTTERY_SALES_CLOSED", "LOTTERY_NUMBER_OFF_SALE",
-  "LOTTERY_LIMIT_EXCEEDED", "LOTTERY_INSUFFICIENT_BALANCE", "LOTTERY_BAD_NUMBER",
+  "LOTTERY_HOLDINGS_CHANGED", "LOTTERY_LIMIT_EXCEEDED", "LOTTERY_INSUFFICIENT_BALANCE", "LOTTERY_BAD_NUMBER",
 ]);
 
 interface PendingPurchase {
@@ -159,7 +159,11 @@ function ThaiCheckout({ current, updatedAt, userId, balance }: {
   function confirmPurchase() {
     if (sending.current || !slot || !canConfirm) return;
     const attempt = pending ?? (draw ? {
-      request: { drawNo: draw.drawNo, lines: displayed, idempotencyKey: createPurchaseKey() },
+      request: {
+        drawNo: draw.drawNo,
+        lines: displayed.map((line) => ({ ...line, expectedHeld: availability.get(line.number)?.held ?? 0 })),
+        idempotencyKey: createPurchaseKey(),
+      },
       price,
     } : null);
     if (!attempt) return;

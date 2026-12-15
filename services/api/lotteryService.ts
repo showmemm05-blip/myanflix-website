@@ -34,7 +34,7 @@ export interface ThaiPurchaseLine {
 export interface ThaiPurchaseInput {
   drawNo: number;
   idempotencyKey: string;
-  lines: ThaiPurchaseLine[];
+  lines: (ThaiPurchaseLine & { expectedHeld?: number })[];
 }
 
 export interface ThaiPurchase {

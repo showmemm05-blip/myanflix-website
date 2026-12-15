@@ -14,14 +14,14 @@
 }
 .app-home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(14px, 1.55vw, 22px);
 }
 .app-home-side {
   min-width: 0;
   display: grid;
-  grid-auto-rows: 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: inherit;
 }
 .app-home-card {
@@ -44,7 +44,7 @@
   border-top-color: rgba(255, 246, 233, .44);
   border-radius: inherit;
 }
-.app-home-ad { min-height: clamp(420px, 41vw, 600px); }
+.app-home-ad { min-height: clamp(300px, 36vw, 462px); }
 .app-home-ad img { object-position: 50% 41%; }
 .app-home-card img { transition: transform .65s cubic-bezier(.2,.8,.2,1); }
 .app-home-lottery img { object-position: 50% 37%; }
@@ -86,23 +86,15 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.app-card-pager button span {
+.app-card-pager button > span[aria-hidden] {
   width: 7px;
   height: 7px;
   border-radius: 99px;
   background-color: rgba(222, 201, 211, .6);
   transition: background-color .2s, width .24s;
 }
-.app-card-pager button[aria-current="true"] span { width: 19px; background-color: #fff; }
-.app-home-lower {
-  display: grid;
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-  align-items: start;
-  gap: 22px;
-  margin-top: 22px;
-}
-.app-home-coming > section { padding-inline: 0; }
-.app-home-coming > section > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-card-pager button[aria-current="true"] > span[aria-hidden] { width: 19px; background-color: #fff; }
+.app-home-coming > section { padding-inline: 0; margin-top: 20px; }
 
 .app-hub { padding-block: 24px 36px; }
 .app-search-pill {
@@ -157,10 +149,6 @@
 }
 .app-hub-card[data-tone="lucky"] .app-hub-tile { color: #684718; }
 .app-hub-card[data-soon] .app-hub-tile { background: rgba(255, 255, 255, .06); }
-
-@media (min-width: 45rem) {
-  .app-home-lower .app-home-lottery { min-height: 280px; }
-}
 
 @media (width < 45rem) {
   .app-top-bar {
@@ -233,8 +221,8 @@
   :lang(my) .app-phone-dock-link { font-size: 12px; line-height: 17px; }
   .app-content-width { padding-inline: 16px; }
   .app-home { padding-block-start: 8px; }
-  .app-home-grid, .app-home-lower { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .app-home-lower { margin-top: 20px; }
+  .app-home-grid { gap: 20px; }
+  .app-home-side { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
   .app-home-card { min-height: clamp(195px, calc((100vw - 32px) * .58), 254px); }
   .app-home-ad { min-height: 66.666svh; }
   .app-home-ad .app-home-card-copy { max-width: 88%; }
@@ -281,13 +269,67 @@
   .app-phone-dock { inset-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-phone-dock-lens, .app-home-card img, .app-card-pager button span { transition: none; }
+  .app-phone-dock-lens, .app-home-card img, .app-card-pager button > span[aria-hidden] { transition: none; }
 }
 
 @media (width < 45rem) {
   .app-recommend-art-link {
     position: absolute;
     inset: -65svh 0 0;
+  }
+}
+
+@media (width >= 45rem) {
+  /* Align the copy with the navbar while the artwork fills the hero. */
+  .app-media-hero {
+    container-type: inline-size;
+    --hero-content-width: min(100cqw, var(--mq-shell-width));
+    --hero-inset: calc((100cqw - var(--hero-content-width)) / 2 + var(--mq-gutter));
+  }
+  .app-media-hero-copy {
+    left: var(--hero-inset);
+  }
+  .app-movie-hero-heading {
+    width: calc(var(--hero-content-width) - 2 * var(--mq-gutter));
+  }
+  .app-book-hero-cover {
+    right: var(--hero-inset);
+  }
+  /* Allow room for a wrapped title, controls and progress below the sticky bar. */
+  .app-media-hero-actions {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: auto;
+    min-height: clamp(600px, 56vw, 820px);
+    padding-block: calc(var(--shell-bar-h) + 20px) clamp(40px, 5vw, 80px);
+  }
+  /* Keep the shelves still as the carousel switches to two-line Burmese titles. */
+  .app-media-hero-actions:has([role="tablist"]) {
+    min-height: clamp(776px, 56vw, 820px);
+  }
+  .app-media-hero-actions .app-media-hero-copy {
+    position: relative;
+    inset: auto;
+    margin-inline: var(--hero-inset) 45%;
+  }
+  .app-media-hero-meta {
+    column-gap: 26px;
+    /* Clip the separator when an item wraps to the start of a new line. */
+    overflow: clip;
+  }
+  .app-media-hero-meta > span + span {
+    position: relative;
+  }
+  .app-media-hero-meta > span + span::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -15px;
+    top: calc(50% - 2px);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--mq-fg-muted);
   }
 }
 

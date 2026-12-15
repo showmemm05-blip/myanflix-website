@@ -38,6 +38,7 @@ import { localizedDescription } from "@/lib/localized-description";
 import { cn } from "@/lib/utils";
 import type { Movie } from "@/types/movie";
 import { HeroAnnouncer } from "./HeroAnnouncer";
+import { heroMetaClass, heroSynopsisClass, heroTitleClass } from "./hero-styles";
 import { isNewMovie } from "./media-data";
 
 /**
@@ -125,18 +126,27 @@ export function MovieHero({
           artKey={movie.id}
           label={heroLabel}
           carousel={count > 1}
-          className={recommendationsHref ? "max-desk:h-[min(640px,max(420px,68svh))] desk:[container-type:inline-size]" : undefined}
-          copyClassName={recommendationsHref ? cn("max-desk:bottom-5", pager && "desk:pb-[34px]") : undefined}
+          className={cn(
+            "app-media-hero",
+            recommendationsHref && "max-desk:h-[min(640px,max(420px,68svh))]",
+          )}
+          copyClassName={cn(
+            "app-media-hero-copy",
+            recommendationsHref && "max-desk:bottom-5",
+          )}
         >
           {recommendationsHref && (
             <Link href={`/movie/${movie.id}`} aria-label={m.moreAbout(movie.title)} className="app-recommend-art-link desk:hidden" />
           )}
           <div className="relative">
             {recommendationsHref && (
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 desk:w-[calc(100cqw-2*var(--mq-gutter))]">
-                <span className="text-base font-extrabold text-fg">{m.youMayLike}</span>
-                <Link href={recommendationsHref} className="app-search-pill flex min-h-9! items-center gap-1.5 px-3 text-sm font-bold text-fg">
-                  {s.seeAll}<ArrowUpRight size={14} aria-hidden />
+              <div className="app-movie-hero-heading mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-base font-extrabold text-fg desk:flex desk:items-center desk:gap-2.5 desk:text-xl">
+                  <span aria-hidden className="hidden h-5 w-1 rounded-full bg-crimson desk:block" />
+                  {m.youMayLike}
+                </span>
+                <Link href={recommendationsHref} className="app-search-pill flex items-center gap-1.5 px-3 text-sm font-bold text-fg max-desk:min-h-9! desk:px-4 desk:text-base">
+                  {s.seeAll}<ArrowUpRight size={14} className="desk:size-4" aria-hidden />
                 </Link>
               </div>
             )}
@@ -147,17 +157,27 @@ export function MovieHero({
                 {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
               </span>
             </HeroTags>}
-            <HeroTitle as={headingLevel} className={size === "detail" ? "text-[clamp(36px,3.8vw,56px)]" : undefined}>
+            <HeroTitle
+              as={headingLevel}
+              className={cn(
+                size === "detail" && "text-[clamp(36px,3.8vw,56px)]",
+                recommendationsHref && heroTitleClass(movie.title),
+              )}
+            >
               {recommendationsHref ? <Link href={`/movie/${movie.id}`}>{movie.title}</Link> : movie.title}
             </HeroTitle>
-            <HeroMeta>
+            <HeroMeta className={recommendationsHref ? heroMetaClass : undefined}>
               {movie.rating > 0 && <Rating value={movie.rating} size="lg" />}
               <span>{movie.releaseYear}</span>
               {runtime && <span>{runtime}</span>}
               <span>{movie.genre}</span>
               {movie.ageRating && <Tag kind="age">{AGE_RATING_LABELS[movie.ageRating]}</Tag>}
             </HeroMeta>
-            {size === "hub" && description && <HeroSynopsis>{description}</HeroSynopsis>}
+            {size === "hub" && description && (
+              <HeroSynopsis className={recommendationsHref ? heroSynopsisClass(description) : undefined}>
+                {description}
+              </HeroSynopsis>
+            )}
           </div>
           {!recommendationsHref && <HeroActions className={cn(size === "detail" && "mt-[22px]")}>
             {canWatch ? (

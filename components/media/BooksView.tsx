@@ -47,6 +47,7 @@ import type { PaginatedResponse } from "@/types/api";
 import type { Book, BookQuery, BookType } from "@/types/book";
 import { AllSectionHeader, HubSkeleton, InfiniteSentinel } from "./CatalogParts";
 import { HeroAnnouncer } from "./HeroAnnouncer";
+import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass, heroTitleSpacing } from "./hero-styles";
 import { isRecent } from "./media-data";
 
 // The Categories overlay is closed until `?categories=` asks for it, so its
@@ -247,7 +248,7 @@ function BooksHub({
     <div className="mq-rise">
       <BookHero books={pool.slice(0, 5)} />
 
-      <RowStack className="mt-2">
+      <RowStack className="mt-2 desk:mx-auto desk:max-w-[var(--mq-shell-width)]">
         <Row
           title={t.media.newBooks}
           subtitle={m.newestFirst}
@@ -421,7 +422,7 @@ function BookHero({ books }: { books: Book[] }) {
       <section
         aria-label={m.featuredBooks}
         aria-roledescription={count > 1 ? "carousel" : undefined}
-        className="group/hero under-bar relative isolate h-[clamp(600px,56vw,820px)] overflow-hidden bg-ground"
+        className="app-media-hero app-media-hero-actions group/hero under-bar relative isolate h-[clamp(600px,56vw,820px)] overflow-hidden bg-ground"
       >
         <div key={book.id} aria-hidden className="mq-settle absolute inset-0">
           <FallbackArt seed={book.title} variant="hero" />
@@ -435,13 +436,16 @@ function BookHero({ books }: { books: Book[] }) {
           key={`cover-${book.id}`}
           href={`/books/${book.id}`}
           aria-label={m.coverOf(book.title)}
-          className="mq-rise absolute top-1/2 right-[clamp(56px,12vw,200px)] z-[1] block aspect-[5/7] w-[clamp(200px,18vw,280px)] -translate-y-[46%] overflow-hidden rounded-[4px_14px_14px_4px] bg-raised shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link max-desk:hidden"
+          className="app-book-hero-cover mq-rise absolute top-1/2 z-[1] block aspect-[5/7] w-[clamp(200px,18vw,280px)] -translate-y-[46%] overflow-hidden rounded-[4px_14px_14px_4px] bg-raised shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link max-desk:hidden"
         >
           <Artwork src={book.coverUrl} seed={book.title} variant="book" sizes="280px" priority zoomOnHover={false}>
-            <span aria-hidden className="absolute top-[26px] right-[18px] left-[26px] text-[clamp(22px,2vw,30px)] leading-[1.08] font-black tracking-[-0.02em] text-white">
-                {book.title}
-              </span>
-              <span aria-hidden className="absolute right-[18px] bottom-[22px] left-[26px] text-xs leading-4 font-bold tracking-[0.1em] text-white/85 uppercase">
+            <span aria-hidden className={cn(
+              "absolute top-[26px] right-[18px] left-[26px] line-clamp-4 text-[clamp(22px,2vw,30px)] font-black tracking-[-0.02em] wrap-anywhere text-white text-shadow-md",
+              heroTitleSpacing(book.title),
+            )}>
+              {book.title}
+            </span>
+            <span aria-hidden className="absolute right-[18px] bottom-[22px] left-[26px] text-xs leading-4 font-bold tracking-[0.1em] text-white/85 uppercase">
               {book.author}
             </span>
           </Artwork>
@@ -449,26 +453,26 @@ function BookHero({ books }: { books: Book[] }) {
 
         <div
           key={`copy-${book.id}`}
-          className="mq-rise absolute right-[45%] bottom-[clamp(40px,5vw,80px)] left-gutter max-w-[640px] max-desk:right-gutter"
+          className="app-media-hero-copy mq-rise absolute right-[45%] bottom-[clamp(40px,5vw,80px)] left-gutter max-w-[640px] max-desk:right-gutter"
         >
           <div>
             <HeroTags>
               {isRecent(book.createdAt) && <Tag kind="new">{s.newTag}</Tag>}
               <Tag kind="age">{book.type === "PDF" ? t.book.formatPdf : t.book.formatEditor}</Tag>
-              <span className="text-sm leading-5 font-semibold text-fg-body">
+              <span className={heroLabelClass}>
                 {safeIndex === 0 ? t.media.bookOfTheWeek : t.media.newBooks}
               </span>
             </HeroTags>
-            <HeroTitle>{book.title}</HeroTitle>
-            <p className="mt-2.5 text-[17px] leading-6 text-fg-body">
+            <HeroTitle className={heroTitleClass(book.title)}>{book.title}</HeroTitle>
+            <p className="mt-2.5 text-[17px] leading-6 text-fg-body desk:text-lg desk:font-medium">
               {t.book.byAuthor(book.author)}
             </p>
-            <HeroMeta className="mt-2.5">
+            <HeroMeta className={cn("mt-2.5", heroMetaClass)}>
               <span>{t.book.chapterCount(edition?.chapterCount ?? 0)}</span>
               {category && <span>{category}</span>}
               {languages && <span>{languages}</span>}
             </HeroMeta>
-            {book.description && <HeroSynopsis>{book.description}</HeroSynopsis>}
+            {book.description && <HeroSynopsis className={heroSynopsisClass(book.description)}>{book.description}</HeroSynopsis>}
           </div>
           <HeroActions>
             <Link

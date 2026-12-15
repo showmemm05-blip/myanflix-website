@@ -42,7 +42,13 @@ export const CLIENT_PLATFORM_HEADER = "X-Client-Platform";
  * these — only the ones whose callers must branch on the reason (today: the
  * withdrawal code) do.
  */
+export interface SessionSwitch {
+  currentPlatform: "MOBILE" | "WEB" | "UNKNOWN";
+  switchToken: string;
+}
+
 export interface ApiErrorDetails {
+  sessionSwitch?: SessionSwitch;
   /** Stable reason, e.g. "WITHDRAWAL_CODE_WRONG". Branch on this, never on `message`. */
   code?: string;
   /** Wrong withdrawal-code tries left before the lock (0 while locked). */
@@ -53,6 +59,7 @@ export interface ApiErrorDetails {
 }
 
 export class ApiError extends Error {
+  declare readonly sessionSwitch?: SessionSwitch;
   status: number;
   code?: string;
   triesLeft?: number;
@@ -64,6 +71,8 @@ export class ApiError extends Error {
     this.name = "ApiError";
     this.status = status;
     this.code = details.code;
+    // Keep the short-lived credential out of serialized error reports.
+    if (details.sessionSwitch) Object.defineProperty(this, "sessionSwitch", { value: details.sessionSwitch });
     this.triesLeft = details.triesLeft;
     this.maxTries = details.maxTries;
     this.lockedUntil = details.lockedUntil;
@@ -75,6 +84,14 @@ function errorDetails(body: unknown): ApiErrorDetails {
   if (!body || typeof body !== "object") return {};
   const b = body as Record<string, unknown>;
   return {
+    sessionSwitch: b.code === "SESSION_SWITCH_REQUIRED" &&
+      typeof b.switchToken === "string" && /^[A-Za-z0-9_-]{43}$/.test(b.switchToken)
+      ? {
+          switchToken: b.switchToken,
+          currentPlatform: b.currentPlatform === "WEB" || b.currentPlatform === "MOBILE"
+            ? b.currentPlatform : "UNKNOWN",
+        }
+      : undefined,
     code: typeof b.code === "string" ? b.code : undefined,
     triesLeft: typeof b.triesLeft === "number" ? b.triesLeft : undefined,
     maxTries: typeof b.maxTries === "number" ? b.maxTries : undefined,

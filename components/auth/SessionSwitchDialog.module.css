@@ -1,0 +1,157 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgb(3 3 7 / 74%);
+  backdrop-filter: blur(8px);
+}
+
+.panel {
+  position: fixed;
+  z-index: 101;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(26px, 6vw, 38px) clamp(18px, 5vw, 32px) 16px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-top-color: rgb(255 255 255 / 48%);
+  border-radius: 26px;
+  box-shadow: 0 24px 80px #000b, inset 0 12px 30px rgb(255 255 255 / 3%);
+  color: var(--mq-fg);
+  text-align: center;
+  background: radial-gradient(ellipse at 82% 15%, #55152140, transparent 48%), #121215f7;
+  outline: none;
+}
+
+.stage {
+  --h: min(22vw, 128px);
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  max-width: 390px;
+  margin: 0 auto clamp(20px, 4vw, 28px);
+  font-weight: 500;
+  font-size: clamp(12px, 2.8vw, 14px);
+}
+
+.stage[data-pair="browsers"] { --h: min(18vw, 102px); }
+
+.device {
+  flex: none;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  min-width: 25%;
+  white-space: nowrap;
+}
+
+.object { position: relative; }
+.object::before {
+  content: "";
+  position: absolute;
+  inset: auto -28% -12%;
+  height: 24%;
+  background: radial-gradient(ellipse, #f009255c, #ef162312 45%, transparent 70%);
+}
+
+.phone, .laptop {
+  position: relative;
+  overflow: hidden;
+  height: var(--h);
+}
+.phone { aspect-ratio: 340 / 660; }
+.laptop { aspect-ratio: 1010 / 660; }
+
+/* Both objects share one transparent image. Crop to the same 660px baseline. */
+.object img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  top: -16.667%;
+}
+.phone img { width: 521.765%; left: -54.412%; }
+.laptop img { width: 175.644%; left: -63.861%; }
+
+.check {
+  position: absolute;
+  right: 5%;
+  bottom: 3%;
+  width: clamp(19px, 4vw, 27px);
+  border-radius: 50%;
+  border: 1px solid #ff7d80;
+  box-shadow: 0 2px 12px #ed00185c;
+  background: var(--mq-crimson);
+}
+
+.flow {
+  min-width: 0;
+  flex: 1;
+  height: calc(.58 * var(--h));
+  margin: calc(.21 * var(--h)) -3% 0 -6%;
+  filter: drop-shadow(0 0 3px #ff001c) drop-shadow(0 0 8px #f00);
+}
+.stage[data-pair="browsers"] .flow { margin-inline: -2%; }
+
+.title {
+  font-size: clamp(21px, 5.7vw, 30px);
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -.03em;
+}
+.description, .error {
+  margin: 9px auto 0;
+  color: #cbcad0;
+  line-height: 1.55;
+  font-size: 15px;
+  text-wrap: balance;
+}
+.error { color: #ff9298; }
+.confirm, .cancel {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms, transform 140ms;
+}
+.confirm {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  background: var(--mq-crimson);
+  border: 1px solid #fb4551;
+  box-shadow: inset 0 1px 2px #ffffff35, 0 4px 18px #d008181a;
+}
+.cancel { margin-top: 4px; color: #eee; }
+.confirm:hover:enabled { background-color: #f21b28; }
+.cancel:hover:enabled { background-color: #ffffff0d; }
+.panel button:active:enabled { transform: scale(.98); }
+.panel button:disabled { cursor: wait; }
+.panel button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #ffffff60;
+  border-top-color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: enter 230ms ease-out; }
+  .pulse { animation: sweep 1.6s ease-in-out infinite; stroke-dasharray: 45 110; }
+  .check { animation: pop 260ms 190ms backwards ease-out; }
+  .spinner { animation: spin .75s linear infinite; }
+}
+@keyframes enter { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } }
+@keyframes sweep { from { stroke-dashoffset: 45; } to { stroke-dashoffset: -110; } }
+@keyframes pop { from { opacity: 0; transform: scale(.55); } }
+@keyframes spin { to { transform: rotate(360deg); } }

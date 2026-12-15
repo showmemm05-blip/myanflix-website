@@ -33,6 +33,7 @@ import { localizedDescription } from "@/lib/localized-description";
 import { seriesService } from "@/services/api/seriesService";
 import type { SeriesListItem } from "@/types/series";
 import { HeroAnnouncer } from "./HeroAnnouncer";
+import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass } from "./hero-styles";
 import { isRecent } from "./media-data";
 
 interface EpisodeTarget {
@@ -185,25 +186,27 @@ export function SeriesHero({
           artKey={show.id}
           label={label ?? m.featuredSeries}
           carousel={count > 1}
+          className={size === "hub" ? "app-media-hero app-media-hero-actions" : undefined}
+          copyClassName={size === "hub" ? "app-media-hero-copy" : undefined}
         >
           <div>
             <HeroTags>
               {isNew && <Tag kind="new">{s.newTag}</Tag>}
               {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
-              <span className="text-sm leading-5 font-semibold text-fg-body">
+              <span className={size === "hub" ? heroLabelClass : "text-sm leading-5 font-semibold text-fg-body"}>
                 {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
               </span>
             </HeroTags>
-            <HeroTitle as={headingLevel} className={size === "detail" ? "text-[clamp(36px,3.8vw,56px)]" : undefined}>
+            <HeroTitle as={headingLevel} className={size === "detail" ? "text-[clamp(36px,3.8vw,56px)]" : heroTitleClass(show.title)}>
               {show.title}
             </HeroTitle>
-            <HeroMeta>
+            <HeroMeta className={size === "hub" ? heroMetaClass : undefined}>
               {show.rating > 0 && <Rating value={show.rating} size="lg" />}
               <span>{show.releaseYear}</span>
               <span>{t.browse.episodeCount(show.episodeCount)}</span>
               <span>{show.genre}</span>
             </HeroMeta>
-            {size === "hub" && description && <HeroSynopsis>{description}</HeroSynopsis>}
+            {size === "hub" && description && <HeroSynopsis className={heroSynopsisClass(description)}>{description}</HeroSynopsis>}
           </div>
           <HeroActions className={size === "detail" ? "mt-[22px]" : undefined}>
             {canWatch ? (

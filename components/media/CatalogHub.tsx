@@ -265,10 +265,10 @@ function MoviesHub() {
       ) : heroPicks.length > 0 ? (
         <MovieHero movies={heroPicks} recommendationsHref={personalized ? "/media/movies/recommended" : undefined} />
       ) : (
-        <h1 className="px-gutter pt-10 pb-2 text-title text-fg">{m.movies}</h1>
+        <h1 className="mx-auto max-w-[var(--mq-shell-width)] px-gutter pt-10 pb-2 text-title text-fg">{m.movies}</h1>
       )}
 
-      <RowStack className="mt-2">
+      <RowStack className="mx-auto mt-2 w-full max-w-[var(--mq-shell-width)]">
         <MovieRow
           title={t.browse.trendingRow}
           movies={trending.data}
@@ -541,10 +541,10 @@ function SeriesHub() {
       ) : heroPicks.length > 0 ? (
         <SeriesHero series={heroPicks} />
       ) : (
-        <h1 className="px-gutter pt-10 pb-2 text-title text-fg">{m.series}</h1>
+        <h1 className="px-gutter pt-10 pb-2 text-title text-fg desk:mx-auto desk:max-w-[var(--mq-shell-width)]">{m.series}</h1>
       )}
 
-      <RowStack className="mt-2">
+      <RowStack className="mt-2 desk:mx-auto desk:max-w-[var(--mq-shell-width)]">
         <SeriesRow
           title={m.newReleases}
           subtitle={m.seriesNewSub}

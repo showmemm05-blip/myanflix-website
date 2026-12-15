@@ -61,7 +61,7 @@ export function HomeComingSoon({ promos, settings, onSubscribe }: {
   if (live.length === 0 && !showGames) return null;
 
   return (
-    <section aria-label={m.comingSoonTag} className="px-gutter">
+    <section aria-label={m.comingSoonTag} className={live.length ? "px-gutter" : "px-gutter desk:hidden"}>
       <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 desk:grid-cols-4">
         {live.map((promo) => {
           const text = promoText(promo, language);
@@ -118,7 +118,7 @@ export function HomeComingSoon({ promos, settings, onSubscribe }: {
         })}
         {showGames && (
           <li
-            className="relative flex min-w-0 flex-col overflow-hidden rounded-[12px] bg-surface shadow-[inset_0_0_0_1px_rgba(224,24,31,0.28)]"
+            className="relative flex min-w-0 flex-col overflow-hidden rounded-[12px] bg-surface shadow-[inset_0_0_0_1px_rgba(224,24,31,0.28)] desk:hidden"
           >
             <span className="relative block aspect-[16/10] bg-[#15090B]">
               <svg aria-hidden focusable={false} width="100%" height="100%" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" className="absolute inset-0">

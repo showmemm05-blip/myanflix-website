@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 245 210" preserveAspectRatio="xMidYMid meet">
+<defs>
+<linearGradient id="mf-jacket" x2=".4" y2="1"><stop stop-color="#122040"/><stop offset=".58" stop-color="#68749a"/><stop offset="1" stop-color="#e3a376"/></linearGradient>
+      <g id="mf-bookshape">
+        <rect x="0" y="2" rx="5" width="119" height="163" fill="#141523"/><path d="M6 7H118V161H6Z" fill="#e9c79e"/><path d="M8 12H118M8 16H118M8 20H118" stroke="#aa865f"/>
+        <rect y="8" width="115" height="158" rx="4" fill="url(#mf-jacket)"/>
+        <circle cx="68" cy="106" r="23" fill="#ffe7bb"/><path fill="#513d63" d="M1 105L23 92L44 111L52 109L76 121L115 97V155H1Z"/><path fill="#292743" d="M0 108L22 119L35 116L64 129L84 120L115 109V166H0Z"/>
+        <path fill="#141529" d="M0 116L20 124L27 120L60 143L103 118L113 120V166H0Z"/><text x="60" y="37" text-anchor="middle" font-family="Georgia" fill="#fbdfae" font-size="10" letter-spacing="4">THE</text>
+        <text x="59" y="54" text-anchor="middle" font-family="Georgia" fill="#fbdfae" font-size="19">SILENT</text><text x="59" y="72" text-anchor="middle" font-family="Georgia" fill="#fbdfae" font-size="19">FOREST</text>
+        <rect x="6" y="14" width="103" height="145" fill="none" stroke="#fcd79d" stroke-width=".65"/>
+        <path d="M4 9V165" stroke="#070b28" opacity=".5" stroke-width="4"/>
+        <path d="M10 9V165" stroke="#fff" opacity=".2"/>
+      </g>
+</defs>
+<g transform="translate(41 32) rotate(-15 55 77)"><rect width="110" height="156" rx="4" fill="#b79568"/><rect x="3" y="4" width="105" height="148" fill="#712534" stroke="#ffdda4"/><rect x="9" y="10" width="90" height="136" stroke="#d1a371" fill="none"/><path d="M14 19H95M14 23H95M14 124H95M14 130H95" stroke="#d1a371"/></g>
+        <use href="#mf-bookshape" transform="translate(90 14) rotate(13 59 80)"/>
+</svg>

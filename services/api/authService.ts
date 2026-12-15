@@ -1,4 +1,4 @@
-import { apiClient } from "./apiClient";
+import { apiClient, REQUEST_TIMEOUT_MS } from "./apiClient";
 import type { UserRole } from "@/types/user";
 
 export interface AuthUser {
@@ -55,6 +55,18 @@ export const SMS_UNAVAILABLE_MESSAGE =
 export type OtpPurpose = "login" | "password_reset";
 
 export const authService = {
+  confirmSwitch(switchToken: string) {
+    return apiClient.post<OtpVerifyResponse>(
+      "/auth/session-switch/confirm", { switchToken }, { skipAuth: true, timeout: REQUEST_TIMEOUT_MS },
+    );
+  },
+
+  cancelSwitch(switchToken: string) {
+    return apiClient.post<{ cancelled: true }>(
+      "/auth/session-switch/cancel", { switchToken }, { skipAuth: true, timeout: REQUEST_TIMEOUT_MS },
+    );
+  },
+
   checkPhoneExists(phone: string) {
     return apiClient.post<{ exists: boolean }>("/auth/phone/check", { phone }, { skipAuth: true });
   },

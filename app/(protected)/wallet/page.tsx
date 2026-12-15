@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { WalletView } from "@/components/views/WalletView";
@@ -49,6 +49,8 @@ function WalletPageInner() {
   const { t } = useLanguage();
   const w = useSection(walletText);
 
+  const depositing = useRef(false);
+  const withdrawing = useRef(false);
   const [depositOpen, setDepositOpen] = useState(false);
   const [depositStep, setDepositStep] = useState<DepositStep>(1);
   const [amount, setAmount] = useState("10000");
@@ -278,6 +280,8 @@ function WalletPageInner() {
       return;
     }
 
+    if (depositing.current) return;
+    depositing.current = true;
     setIsDepositing(true);
     try {
       await paymentService.requestDeposit(
@@ -293,6 +297,7 @@ function WalletPageInner() {
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t.common.somethingWentWrong);
     } finally {
+      depositing.current = false;
       setIsDepositing(false);
     }
   };
@@ -386,6 +391,8 @@ function WalletPageInner() {
    * anything else comes back through handleWithdrawCodeFailed).
    */
   const submitWithdrawal = async (withdrawalCode: string) => {
+    if (withdrawing.current) return;
+    withdrawing.current = true;
     setIsWithdrawing(true);
     try {
       const receipt = await paymentService.requestWithdrawal(user?.id, {
@@ -411,6 +418,7 @@ function WalletPageInner() {
       setWithdrawPhase("done");
       resetWithdrawForm();
     } finally {
+      withdrawing.current = false;
       setIsWithdrawing(false);
     }
   };
