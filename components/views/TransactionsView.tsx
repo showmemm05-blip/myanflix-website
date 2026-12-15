@@ -1,429 +1,212 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+
 import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
-import { ChevronLeftIcon, ChevronRightIcon, FilterChip, SearchField } from "@/components/system";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { StatusChip } from "@/components/wallet/status";
-import { transactionKind } from "@/components/wallet/TransactionRow";
-import { ArrowDownIcon, ReceiptLineIcon } from "@/components/wallet/icons";
-import { moneyDate } from "@/components/wallet/format";
+import { ChevronDownIcon, ChevronLeftIcon, Modal, SearchField } from "@/components/system";
+import { Button } from "@/components/ui/button";
+import { ArrowDownIcon, ArrowUpIcon, ReceiptLineIcon } from "@/components/wallet/icons";
+import { LedgerRowSkeletons } from "@/components/wallet/LedgerRow";
+import { WalletActivityList, WalletActivityTabs, type WalletActivity, type WalletSegment } from "@/components/wallet/WalletActivity";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
-import { shellText } from "@/lib/i18n/sections/shell";
 import { walletText } from "@/lib/i18n/sections/wallet";
-import { formatKyat } from "@/lib/currency";
 import { cn } from "@/lib/utils";
-import type { Transaction, TransactionTypeFilter } from "@/types/transaction";
+import type { PaymentAccountType } from "@/types/payment-account";
+import type { DepositStatus, TransactionStatus, TransactionTypeFilter } from "@/types/transaction";
 
-const FILTER_VALUES: TransactionTypeFilter[] = [
-  "all",
-  "PURCHASE",
-  "DEPOSIT",
-  "REFUND",
-  "WITHDRAWAL",
-  "SUBSCRIPTION",
-  "ADJUSTMENTS",
-  "LOTTERY",
-];
+type Days = 0 | 7 | 30 | 90;
+type HistoryStatus = "all" | TransactionStatus | DepositStatus;
 
-/** first · … · current−1 · current · current+1 · … · last */
-function pageWindow(current: number, total: number): (number | "ellipsis")[] {
-  const pages = [...new Set([1, current - 1, current, current + 1, total])]
-    .filter((p) => p >= 1 && p <= total)
-    .sort((a, b) => a - b);
-  const out: (number | "ellipsis")[] = [];
-  let previous = 0;
-  for (const p of pages) {
-    if (previous && p - previous > 1) out.push("ellipsis");
-    out.push(p);
-    previous = p;
-  }
-  return out;
+export interface HistoryFilters {
+  status: HistoryStatus;
+  days: Days;
+  since: string | null;
+  type: TransactionTypeFilter;
 }
 
-/** The ledger's five columns; under 720px Type and Date hide and each row becomes a card. */
-const ROW_GRID =
-  "grid grid-cols-[minmax(0,2.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_120px_minmax(0,1fr)] items-center gap-x-4 max-desk:grid-cols-[minmax(0,1fr)_auto] max-desk:gap-y-1.5";
+type FilterName = "status" | "date" | "type";
 
-export interface TransactionsViewProps {
-  search: string;
-  onSearchChange: (value: string) => void;
-  typeFilter: TransactionTypeFilter;
-  onTypeFilterChange: (type: TransactionTypeFilter) => void;
-  /** Back to all types and no search. */
-  onClearFilters: () => void;
-  /** Already filtered client-side by the page. */
-  transactions: Transaction[];
-  /** Every transaction on the account (the server's total). */
-  totalCount: number;
-  isLoading: boolean;
-  isError: boolean;
-  onRetry: () => void;
-  page: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
-  /** The header's available balance (live wallet-summary). */
-  balance: number | undefined;
-  isBalanceLoading: boolean;
+function filterOptions<T extends number | string>(
+  id: FilterName, title: string, options: [T, string][], selected: T, change: (next: T) => void, defaultLabel?: string,
+) {
+  return {
+    id, title,
+    label: defaultLabel ?? options.find(([value]) => selected === value)?.[1] ?? title,
+    choices: options.map(([value, label]) => ({ key: String(value), label, selected: value === selected, choose: () => change(value) })),
+  };
 }
 
-/**
- * The ledger (Transactions.dc.html): a back link to Wallet, the title, the
- * balance with a white Deposit button; a filter panel (search by movie
- * title + the seven type chips); a count line with Clear filters; then the
- * table — Transaction · Type · Date · Status · Amount — and numbered pages.
- * Its icons, colours and labels are the same ones the wallet's recent list
- * uses (transactionKind), so moving between /wallet and here is a change of
- * scope, not a change of object.
- */
 export function TransactionsView({
+  desktop,
+  segment,
+  onSegmentChange,
   search,
   onSearchChange,
-  typeFilter,
-  onTypeFilterChange,
-  onClearFilters,
-  transactions,
-  totalCount,
-  isLoading,
-  isError,
+  filters,
+  onFiltersChange,
+  onClear,
+  activity,
+  methods,
+  masked,
+  loading,
+  failed,
   onRetry,
-  page,
-  totalPages,
-  onPageChange,
-  balance,
-  isBalanceLoading,
-}: TransactionsViewProps) {
-  const { t, language } = useLanguage();
+  summary,
+  hasMore,
+  loadingMore,
+  loadMoreError,
+  loadOnScroll,
+  onLoadMore,
+}: {
+  desktop: boolean;
+  segment: WalletSegment;
+  onSegmentChange: (segment: WalletSegment) => void;
+  search: string;
+  onSearchChange: (search: string) => void;
+  filters: HistoryFilters;
+  onFiltersChange: (filters: HistoryFilters) => void;
+  onClear: () => void;
+  activity: WalletActivity;
+  methods: readonly PaymentAccountType[];
+  masked: boolean;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  summary?: { loaded: number; total: number; partial: boolean };
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadMoreError: boolean;
+  loadOnScroll: boolean;
+  onLoadMore: () => void;
+}) {
+  const { t } = useLanguage();
   const w = useSection(walletText);
-  const shell = useSection(shellText);
+  const [open, setOpen] = useState<FilterName | null>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
-  const filterLabel: Record<TransactionTypeFilter, string> = {
-    all: t.transactions.typeAll,
-    PURCHASE: t.transactions.typePurchase,
-    DEPOSIT: t.transactions.typeDeposit,
-    REFUND: t.transactions.typeRefund,
-    WITHDRAWAL: t.transactions.typeWithdrawal,
-    SUBSCRIPTION: t.transactions.typeSubscription,
-    ADJUSTMENTS: t.transactions.typeAdjustment,
-    ADJUSTMENT_CREDIT: t.transactions.typeAdjustment,
-    ADJUSTMENT_DEBIT: t.transactions.typeAdjustment,
-    LOTTERY: t.transactions.typeLottery,
-    LOTTERY_PURCHASE: t.transactions.typeLottery,
-    LOTTERY_PRIZE: t.transactions.typeLottery,
-  };
+  useEffect(() => {
+    const button = nextRef.current;
+    if (!button || !loadOnScroll || !hasMore || loadingMore || loadMoreError || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      onLoadMore();
+    }, { rootMargin: "160px" });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [loadOnScroll, hasMore, loadingMore, loadMoreError, onLoadMore]);
 
-  const filtered = typeFilter !== "all" || search.trim() !== "";
-  const isEmpty = !isLoading && !isError && transactions.length === 0;
-  const formatDate = (iso: string) =>
-    language === "en"
-      ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-      : moneyDate(iso, language);
+  const statuses: [HistoryStatus, string][] = [["all", w.tabAll], ["PENDING", t.status.pending]];
+  if (segment === "all") statuses.push(["COMPLETED", t.status.completed], ["FAILED", w.failedOrRefunded]);
+  else statuses.push(["APPROVED", t.status.approved], ["REJECTED", t.status.rejected]);
 
-  const depositLink = (
-    <Link href="/wallet?deposit=1" className={buttonVariants({ variant: "play", size: "cta" })}>
-      <ArrowDownIcon size={18} />
-      {t.wallet.deposit}
-    </Link>
-  );
+  const groups = [
+    filterOptions("status", w.status, statuses, filters.status,
+      (status) => onFiltersChange({ ...filters, status }), filters.status === "all" ? w.anyStatus : undefined),
+    filterOptions<Days>("date", w.filterDate, [[0, w.allTime], [7, w.lastDays(7)], [30, w.lastDays(30)], [90, w.lastDays(90)]], filters.days, (days) => {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - (days - 1));
+      onFiltersChange({ ...filters, days, since: days ? start.toISOString() : null });
+    }),
+  ];
+  if (segment === "all") {
+    groups.push(filterOptions<TransactionTypeFilter>("type", w.typeGroup, [
+      ["all", w.tabAll],
+      ["DEPOSIT", t.transactions.typeDeposit],
+      ["WITHDRAWAL", t.transactions.typeWithdrawal],
+      ["PURCHASE", t.transactions.typePurchase],
+      ["SUBSCRIPTION", t.transactions.typeSubscription],
+      ["REFUND", t.transactions.typeRefund],
+      ["ADJUSTMENTS", t.transactions.typeAdjustment],
+      ["LOTTERY", t.transactions.typeLottery],
+    ], filters.type, (type) => onFiltersChange({ ...filters, type }), filters.type === "all" ? w.anyType : undefined));
+  }
+  const activeFilter = desktop ? undefined : groups.find((group) => group.id === open);
+  const filtered = Boolean(search.trim()) || filters.status !== "all" || filters.days !== 0 || filters.type !== "all";
+  const empty = segment === "all" ? { title: t.wallet.noTransactions, icon: ReceiptLineIcon }
+    : segment === "deposit" ? { title: t.wallet.noDeposits, icon: ArrowDownIcon }
+    : { title: t.wallet.noWithdrawals, icon: ArrowUpIcon };
 
   return (
-    <div className="mx-auto w-full max-w-[calc(1120px+2*var(--mq-gutter))] px-gutter pt-[clamp(20px,2.4vw,36px)]">
-      <Link
-        href="/wallet"
-        className="inline-flex h-8 items-center gap-1 rounded-md text-[14px] font-bold text-fg-muted outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-      >
-        <ChevronLeftIcon size={18} />
-        {t.wallet.title}
-      </Link>
-
-      <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div className="min-w-0">
-          <h1 className="text-title text-fg">{t.transactions.title}</h1>
-          <p className="mt-2 text-[17px] leading-[26px] text-fg-muted">{t.transactions.subtitle}</p>
+    <div className="mx-auto w-full max-w-[760px] px-gutter pb-8 desk:max-w-[calc(1120px+2*var(--mq-gutter))] desk:pt-[clamp(20px,2.4vw,36px)]">
+      <div className="max-desk:sticky max-desk:top-[var(--shell-bar-h)] max-desk:z-30 max-desk:-mx-gutter max-desk:border-b max-desk:border-hairline max-desk:bg-ground/88 max-desk:px-gutter max-desk:pt-3 max-desk:pb-2 max-desk:backdrop-blur-xl desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(280px,0.75fr)] desk:items-center desk:gap-x-6 desk:gap-y-5">
+        <div className="desk:flex desk:items-center desk:gap-3">
+          <Link href="/wallet" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center">
+            <ChevronLeftIcon size={21} aria-hidden />
+          </Link>
+          <h1 className="mt-2 text-title text-fg desk:mt-0">{w.history}</h1>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-right">
-            <p className="text-[13px] leading-[18px] text-fg-faint">{w.availableBalance}</p>
-            {isBalanceLoading ? (
-              <span aria-hidden className="mq-skeleton mt-1 ml-auto block h-6 w-28 rounded-[6px]" />
-            ) : (
-              <p className="mt-0.5 text-[22px] leading-7 font-extrabold text-money nums">
-                {balance === undefined ? "—" : formatKyat(balance)}
-              </p>
-            )}
-          </div>
-          {depositLink}
+        <SearchField className="app-search-pill mt-3 mb-3 h-11 text-sm desk:my-0" aria-label={w.searchTransactions}
+          placeholder={w.searchHistory} value={search} onChange={(event) => onSearchChange(event.target.value)} />
+        <WalletActivityTabs id="wallet-history" segmented value={segment} onChange={(next) => { setOpen(null); onSegmentChange(next); }}
+          label={t.transactions.title} className="desk:max-w-[420px]" />
+      </div>
+
+      <div className="mt-4 desk:hidden">
+        <div aria-label={w.filters} className="mq-rail -mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1">
+          {groups.map((group) => (
+            <button key={group.id} type="button" aria-haspopup="dialog" onClick={() => setOpen(group.id)}
+              className={cn(
+                "flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-link",
+                group.choices[0].selected ? "bg-raised text-fg" : "bg-play font-extrabold text-ink",
+              )}>
+              {group.label}<ChevronDownIcon size={14} aria-hidden />
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* ── Filters ───────────────────────────────────────────────────── */}
-      <section aria-label={w.filters} className="mt-[clamp(24px,2.6vw,36px)] rounded-[20px] bg-surface p-4">
-        <label htmlFor="tx-search" className="sr-only">
-          {w.searchTransactions}
-        </label>
-        <SearchField
-          id="tx-search"
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={t.transactions.searchPlaceholder}
-        />
-        <div
-          role="group"
-          aria-label={w.typeGroup}
-          className="mq-rail -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-0.5"
-        >
-          {FILTER_VALUES.map((value) => (
-            <FilterChip
-              key={value}
-              selected={typeFilter === value}
-              onClick={() => onTypeFilterChange(value)}
-              className="mq-snap shrink-0 whitespace-nowrap"
-            >
-              {filterLabel[value]}
-            </FilterChip>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Count line ────────────────────────────────────────────────── */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* Stays mounted (a live region), but says nothing on an error — the error box speaks. */}
-        <p role="status" className="text-[15px] leading-[22px] font-bold text-fg nums empty:hidden">
-          {isLoading
-            ? w.loadingTransactionsLine
-            : isError
-              ? null
-              : filtered
-                ? w.countMatches(transactions.length)
-                : w.countAll(totalCount)}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p aria-live="polite" className="text-sm text-fg-muted nums">
+          {summary && (summary.partial
+            ? w.loadedMatches(summary.loaded, summary.total)
+            : w.resultCount(filtered ? activity.rows.length : summary.total))}
         </p>
-        {filtered && !isLoading && !isError && (
-          <Button variant="text" className="h-9 px-1 text-[14px] font-extrabold" onClick={onClearFilters}>
-            {w.clearFilters}
+        {filtered && (
+          <Button variant="text" className="h-8 px-0 text-sm" onClick={onClear}>
+            {desktop ? t.browse.clearSearch : w.clearFilters}
           </Button>
         )}
       </div>
 
-      {/* ── The ledger ────────────────────────────────────────────────── */}
-      {isError ? (
-        <ErrorState onRetry={onRetry} description={shell.errorBody} framed className="mt-3.5 [&>div]:rounded-[20px]" />
-      ) : isEmpty ? (
-        <div className="mt-3.5">
-          <EmptyState
-            framed
-            headingLevel="h2"
-            icon={ReceiptLineIcon}
-            title={filtered ? w.noMatchesTitle : t.wallet.noTransactions}
-            description={filtered ? w.noMatchesBody : t.wallet.noTransactionsDescription}
-            action={
-              filtered ? (
-                <Button variant="play" size="cta" onClick={onClearFilters}>
-                  {w.clearFilters}
-                </Button>
-              ) : (
-                depositLink
-              )
-            }
-            className="rounded-[20px] py-14"
-          />
-        </div>
-      ) : (
-        <div
-          role="table"
-          aria-label={w.tableLabel(page, totalPages)}
-          aria-busy={isLoading || undefined}
-          className="mt-3.5 rounded-[20px] bg-surface px-6 pt-1.5 pb-2.5 max-desk:px-4"
-        >
-          <div role="rowgroup" className="max-desk:hidden">
-            <div role="row" className={cn(ROW_GRID, "h-12 shadow-[inset_0_-1px_0_var(--mq-hairline)]")}>
-              {[w.colTransaction, w.colType, w.colDate, w.colStatus, w.colAmount].map((label, i) => (
-                <span
-                  key={label}
-                  role="columnheader"
-                  className={cn(
-                    "text-[12px] leading-4 font-extrabold tracking-[0.06em] text-fg-faint uppercase [&:lang(my)]:tracking-normal",
-                    i === 4 && "text-right",
-                  )}
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
+      <section id="wallet-history-panel" role="tabpanel" aria-labelledby={`wallet-history-tab-${segment}`} className="mt-2">
+        {loading ? (
+          <div aria-busy="true"><LedgerRowSkeletons /><span role="status" className="sr-only">{w.loadingTransactions}</span></div>
+        ) : failed ? (
+          <ErrorState title={w.listError} onRetry={onRetry} />
+        ) : activity.rows.length ? (
+          <WalletActivityList activity={activity} methods={methods} masked={masked} table={desktop} />
+        ) : (
+          <EmptyState icon={empty.icon} title={filtered ? w.noMatchesTitle : empty.title}
+            description={filtered ? w.noMatchesBody : undefined} className="py-10" />
+        )}
+        {hasMore && (
+          <div className="mt-4 flex justify-center">
+            <Button ref={nextRef} variant="tonal" size="toolbar" disabled={loadingMore}
+              onClick={onLoadMore}>
+              {loadingMore ? w.loadingTransactionsLine : loadMoreError ? t.common.retry : w.loadMore}
+            </Button>
           </div>
-          <div role="rowgroup">
-            {isLoading
-              ? ["46%", "38%", "52%", "30%", "44%", "36%", "50%", "40%"].map((width, i) => (
-                  <div
-                    key={i}
-                    role="row"
-                    aria-hidden
-                    className={cn(
-                      ROW_GRID,
-                      "min-h-[72px] py-3",
-                      i > 0 && "shadow-[inset_0_1px_0_var(--mq-tonal-ghost)]",
-                    )}
-                  >
-                    <span className="flex items-center gap-3.5 max-desk:row-span-2">
-                      <span className="mq-skeleton size-10 shrink-0 rounded-[12px]" />
-                      <span className="mq-skeleton h-3.5 rounded-[5px]" style={{ width }} />
-                    </span>
-                    <span className="max-desk:hidden">
-                      <span className="mq-skeleton block h-3 w-[70%] rounded-[5px]" />
-                    </span>
-                    <span className="max-desk:hidden">
-                      <span className="mq-skeleton block h-3 w-[70%] rounded-[5px]" />
-                    </span>
-                    <span className="max-desk:col-start-2 max-desk:row-start-2 max-desk:justify-self-end">
-                      <span className="mq-skeleton block h-[22px] w-[76px] rounded-[4px]" />
-                    </span>
-                    <span className="flex justify-end max-desk:col-start-2 max-desk:row-start-1">
-                      <span className="mq-skeleton block h-3.5 w-[90px] rounded-[5px]" />
-                    </span>
-                  </div>
-                ))
-              : transactions.map((transaction, i) => {
-                  const kind = transactionKind(transaction.type, t);
-                  const Icon = kind.icon;
-                  const date = formatDate(transaction.createdAt);
-                  return (
-                    <div
-                      key={transaction.id}
-                      role="row"
-                      className={cn(
-                        ROW_GRID,
-                        "-mx-3 min-h-[72px] rounded-[12px] p-3 transition-colors duration-150 hover:bg-tonal-ghost",
-                        i > 0 && "shadow-[inset_0_1px_0_var(--mq-tonal-ghost)]",
-                      )}
-                    >
-                      <span role="cell" className="flex min-w-0 items-center gap-3.5 max-desk:row-span-2">
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "flex size-10 shrink-0 items-center justify-center rounded-[12px]",
-                            kind.tone === "inflow" && "bg-money/14 text-money",
-                            kind.tone === "outflow" && "bg-info/14 text-info",
-                            kind.tone === "buy" && "bg-crimson/16 text-link",
-                            kind.tone === "sub" && "bg-gold/16 text-gold",
-                            kind.tone === "adj" && "bg-tonal-faint text-fg-body",
-                          )}
-                        >
-                          <Icon size={20} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-[15px] leading-[22px] font-bold text-fg">
-                            {transaction.movieTitle ?? kind.label}
-                          </span>
-                          <span className="hidden text-[13px] leading-[18px] text-fg-faint nums max-desk:block">
-                            {kind.label} · {date}
-                          </span>
-                        </span>
-                      </span>
-                      <span role="cell" className="text-[14px] leading-5 text-fg-body max-desk:hidden">
-                        {kind.label}
-                      </span>
-                      <span role="cell" className="text-[14px] leading-5 text-fg-muted nums max-desk:hidden">
-                        {date}
-                      </span>
-                      <span
-                        role="cell"
-                        className="max-desk:col-start-2 max-desk:row-start-2 max-desk:justify-self-end"
-                      >
-                        <StatusChip status={transaction.status} />
-                      </span>
-                      <span
-                        role="cell"
-                        className={cn(
-                          "text-right text-[15px] leading-[22px] font-extrabold whitespace-nowrap nums max-desk:col-start-2 max-desk:row-start-1",
-                          kind.credit ? "text-money" : "text-fg",
-                        )}
-                      >
-                        {kind.credit ? "+" : "−"}
-                        {formatKyat(transaction.amount)}
-                      </span>
-                    </div>
-                  );
-                })}
-            {isLoading && (
-              <p role="status" className="sr-only">
-                {w.loadingTransactions}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {/* ── Pages ─────────────────────────────────────────────────────── */}
-      {!isError && totalPages > 1 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <p className="text-[14px] leading-5 text-fg-faint nums">{t.transactions.pageOf(page, totalPages)}</p>
-          <nav aria-label={w.pages} className="flex items-center gap-1">
-            <PagerButton
-              label={w.previousPage}
-              disabled={page === 1}
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-            >
-              <ChevronLeftIcon size={20} />
-            </PagerButton>
-            {pageWindow(page, totalPages).map((item, i) =>
-              item === "ellipsis" ? (
-                <span key={`ellipsis-${i}`} aria-hidden className="flex size-10 items-center justify-center text-fg-faint">
-                  …
-                </span>
-              ) : (
-                <button
-                  key={item}
-                  type="button"
-                  aria-label={w.pageN(item)}
-                  aria-current={page === item ? "page" : undefined}
-                  onClick={() => onPageChange(item)}
-                  className={cn(
-                    "flex size-10 items-center justify-center rounded-full text-[15px] outline-none nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
-                    page === item
-                      ? "bg-play font-extrabold text-ink"
-                      : "font-bold text-fg-body hover:bg-tonal-faint",
-                  )}
-                >
-                  {item}
-                </button>
-              ),
-            )}
-            <PagerButton
-              label={w.nextPage}
-              disabled={page === totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-            >
-              <ChevronRightIcon size={20} />
-            </PagerButton>
-          </nav>
+      <Modal open={Boolean(activeFilter)} onOpenChange={(next) => { if (!next) setOpen(null); }}
+        title={activeFilter?.title ?? w.filters} size="sm">
+        <div role="group" aria-label={activeFilter?.title} className="grid gap-1">
+          {activeFilter?.choices.map((option) => (
+            <button key={option.key} type="button" aria-pressed={option.selected}
+              onClick={() => { option.choose(); setOpen(null); }}
+              className={cn("min-h-11 cursor-pointer rounded-xl px-3 py-2 text-left text-sm font-semibold",
+                option.selected ? "bg-play text-ink" : "bg-raised text-fg hover:bg-raised-hover")}>
+              {option.label}
+            </button>
+          ))}
         </div>
-      )}
+      </Modal>
     </div>
-  );
-}
-
-function PagerButton({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-10 items-center justify-center rounded-full text-fg outline-none transition-colors hover:bg-tonal-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-    >
-      {children}
-    </button>
   );
 }

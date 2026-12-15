@@ -39,7 +39,6 @@ interface BreakAdLayerProps {
   onPictureClick: () => void;
   onPictureDoubleClick: () => void;
   /** The episode panel floats over the right of the picture: the ad's chrome makes room for it. */
-  avoidPanel: boolean;
   /** The ad is over, whichever way; the page resumes the movie. Called once per ad. */
   onFinish: (token: number, reason: AdFinishReason) => void;
 }
@@ -81,7 +80,6 @@ export const BreakAdLayer = memo(function BreakAdLayer({
   onToggleFullscreen,
   onPictureClick,
   onPictureDoubleClick,
-  avoidPanel,
   onFinish,
 }: BreakAdLayerProps) {
   const p = useSection(playText);
@@ -271,7 +269,6 @@ export const BreakAdLayer = memo(function BreakAdLayer({
         <div
           className={cn(
             "pointer-events-none absolute inset-0",
-            avoidPanel && "desk:right-[calc(clamp(300px,26vw,380px)+32px)]",
           )}
         >
           <AdOverlay

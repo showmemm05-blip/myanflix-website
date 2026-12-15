@@ -50,11 +50,11 @@ export function DetailHero({
     <section
       aria-labelledby={titleId}
       className={cn(
-        "under-bar relative isolate flex min-h-[clamp(560px,44vw,640px)] flex-col justify-end overflow-hidden px-gutter pt-[calc(var(--shell-bar-h)+60px)] pb-[clamp(40px,4.4vw,64px)]",
+        "app-title-hero under-bar relative isolate flex min-h-[clamp(560px,44vw,640px)] flex-col justify-end overflow-hidden px-gutter pt-[calc(var(--shell-bar-h)+60px)] pb-[clamp(40px,4.4vw,64px)]",
         className,
       )}
     >
-      <div aria-hidden className="absolute inset-0 -z-10 bg-ground">
+      <div aria-hidden className="app-title-hero-art absolute inset-0 -z-10 bg-ground">
         <div className="mq-settle absolute inset-0">
           {backdrop ?? (
             <Artwork
@@ -75,10 +75,10 @@ export function DetailHero({
 
       <Link
         href={backHref}
-        className="absolute top-[calc(var(--shell-bar-h)+16px)] left-gutter z-[1] inline-flex h-8 items-center gap-1.5 rounded-[6px] text-sm font-bold text-fg-body transition-colors outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+        className="app-title-hero-back absolute top-[calc(var(--shell-bar-h)+16px)] left-gutter z-[1] inline-flex h-8 items-center gap-1.5 rounded-[6px] text-sm font-bold text-fg-body transition-colors outline-none hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
       >
         <ChevronLeftIcon size={16} strokeWidth={2} />
-        {backLabel}
+        <span className="max-desk:sr-only">{backLabel}</span>
       </Link>
 
       <div className={cn("mq-rise relative max-w-[680px]", copyClassName)}>{children}</div>

@@ -42,6 +42,7 @@ export function HeroAnnouncer({
   return (
     <div
       className="contents"
+      data-hero-paused={paused || hovered || focused || undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}

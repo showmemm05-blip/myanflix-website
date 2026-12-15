@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeftRight, CircleCheck, KeyRound, LogIn } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { CheckIcon } from "@/components/system/icons";
 import {
   RESEND_COOLDOWN_SECONDS,
   compactPhone,
   registerCodeField,
 } from "@/components/auth/PhoneAuthForm";
 import { OtpMethodButtons, type OtpChannel } from "@/components/auth/OtpChannelPicker";
+import { RecoverySuccessArt } from "@/components/auth/RecoverySuccessArt";
 import {
   AuthError,
   BackIcon,
@@ -24,7 +25,6 @@ import {
   PhoneInput,
   RefreshIcon,
   SlidersIcon,
-  SmsSampleCard,
   STEP_SUBTITLE_CLASS,
   STEP_TITLE_CLASS,
   StepHeading,
@@ -184,42 +184,39 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
     resetForm.reset();
   };
 
-  const shownPhone = formatMyanmarPhone(phone);
-  const chip = (
-    <PhoneChip
-      phone={phone}
-      label={a.chipResetting(shownPhone)}
-      onChange={changePhone}
-      disabled={sendingChannel !== null || resending}
-    />
+  const signInHref = returnTo ? loginHref(returnTo) : "/login";
+  const keyDisc = (
+    <span aria-hidden className="mb-5 grid size-14 place-items-center rounded-full bg-crimson-soft text-link">
+      <KeyRound size={24} strokeWidth={1.75} />
+    </span>
   );
 
   let content: ReactNode;
   let stepIndex = 0;
 
   if (step === "done") {
-    stepIndex = 3;
-    content = (
-      <div key="done" className="mq-rise" role="status">
-        <span
-          aria-hidden
-          className="mt-8 flex size-16 items-center justify-center rounded-full bg-money/14"
-        >
-          <CheckIcon size={30} className="text-money" />
-        </span>
-        <StepHeading title={t.auth.reset.doneTitle} subtitle={t.auth.reset.doneBody} />
-        <Link
-          href={returnTo ? loginHref(returnTo) : "/login"}
-          className={cn(buttonVariants({ variant: "commit", size: "block" }), "mt-8")}
-        >
-          {t.auth.signInLink}
-        </Link>
-      </div>
+    return (
+      <>
+        <div className="desk:hidden"><RecoverySuccessArt /></div>
+        <div className="mq-rise mt-3 desk:mt-0">
+          <span aria-hidden className="mb-4 hidden size-16 place-items-center rounded-full bg-money/18 text-money desk:grid">
+            <CircleCheck size={32} />
+          </span>
+          <div role="status">
+            <StepHeading title={t.auth.reset.doneTitle} subtitle={t.auth.reset.doneBody} />
+          </div>
+          <Link href={signInHref} className={cn(buttonVariants({ variant: "play", size: "block" }), "mt-8")}>
+            <LogIn aria-hidden size={20} />
+            {a.backToSignIn}
+          </Link>
+        </div>
+      </>
     );
   } else if (step === "method") {
     stepIndex = 1;
     content = (
       <div key="method" className="mq-rise">
+        {keyDisc}
         <h1
           id="reset-method-title"
           className={STEP_TITLE_CLASS}
@@ -229,7 +226,7 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
         <p id="reset-method-subtitle" className={STEP_SUBTITLE_CLASS}>
           {t.auth.otpMethodSubtitle}
         </p>
-        {chip}
+        <div className="mt-4"><PhoneChip phone={phone} /></div>
         <OtpMethodButtons
           labelledBy="reset-method-title"
           describedBy="reset-method-subtitle"
@@ -245,16 +242,6 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
         <span aria-live="polite" className="sr-only">
           {sendingChannel ? t.auth.reset.requesting : ""}
         </span>
-        {/* Back to the phone step (the board's Back) — the same as Change. */}
-        <TextAction
-          tone="plain"
-          className="mt-4"
-          locked={sendingChannel !== null}
-          icon={<BackIcon size={18} />}
-          onClick={changePhone}
-        >
-          {t.common.back}
-        </TextAction>
       </div>
     );
   } else if (step === "phone") {
@@ -263,15 +250,17 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
       validationMessage(a, phoneForm.formState.errors.phone?.message) ?? error;
     content = (
       <div key="phone" className="mq-rise">
+        {keyDisc}
         <StepHeading title={t.auth.reset.title} subtitle={t.auth.reset.subtitle} />
         <form
           onSubmit={(event) => phoneForm.handleSubmit(onSubmitPhone)(event)}
-          className="mt-8"
+          className="mt-7"
         >
           <FieldLabel htmlFor="reset-phone">{t.auth.phoneLabel}</FieldLabel>
           <PhoneInput
             id="reset-phone"
-            placeholder={a.phonePlaceholder}
+            placeholder={t.auth.phonePlaceholder}
+            recovery
             aria-invalid={phoneError ? true : undefined}
             aria-describedby={phoneError ? "reset-phone-err" : "reset-phone-help"}
             {...phoneForm.register("phone", { setValueAs: compactPhone })}
@@ -279,14 +268,14 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
           {phoneError ? (
             <AuthError id="reset-phone-err">{phoneError}</AuthError>
           ) : (
-            <FieldHelpText id="reset-phone-help">{a.phoneHelp}</FieldHelpText>
+            <FieldHelpText id="reset-phone-help" className="sr-only">{a.phoneHelp}</FieldHelpText>
           )}
           <Button
             type="submit"
             variant="commit"
             size="block"
             disabled={phoneForm.formState.isSubmitting}
-            className="mt-6"
+            className="mt-5"
           >
             {t.auth.continue}
           </Button>
@@ -302,11 +291,10 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
     const resendLocked = cooldown > 0 || resending;
     content = (
       <div key="code" className="mq-rise">
-        <StepHeading title={a.resetCodeTitle} subtitle={a.resetCodeHint(shownPhone)} />
-        {chip}
-        <SmsSampleCard />
-        <form onSubmit={(event) => resetForm.handleSubmit(onSubmitReset)(event)}>
-          <FieldLabel htmlFor="reset-code" className="mt-6">
+        <StepHeading title={a.resetCodeTitle} subtitle={a.resetCodeHint(formatMyanmarPhone(phone))} />
+        <div className="mt-4"><PhoneChip phone={phone} /></div>
+        <form className="mt-7" onSubmit={(event) => resetForm.handleSubmit(onSubmitReset)(event)}>
+          <FieldLabel htmlFor="reset-code" className="sr-only">
             {a.codeLabel}
           </FieldLabel>
           <CodeCells
@@ -332,14 +320,15 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
           {codeError ? (
             <AuthError id="reset-code-err">{codeError}</AuthError>
           ) : (
-            <FieldHelpText id="reset-code-help">{a.codeHelp}</FieldHelpText>
+            <FieldHelpText id="reset-code-help" className="sr-only">{a.codeHelp}</FieldHelpText>
           )}
 
-          <FieldLabel htmlFor="reset-password" className="mt-6">
+          <FieldLabel htmlFor="reset-password" className="mt-5">
             {t.auth.reset.newPasswordLabel}
           </FieldLabel>
           <PasswordInput
             id="reset-password"
+            icon="lock"
             autoComplete="new-password"
             showLabel={a.showNewPassword}
             aria-invalid={passwordError ? true : undefined}
@@ -349,10 +338,10 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
           {passwordError ? (
             <AuthError id="reset-password-err">{passwordError}</AuthError>
           ) : (
-            <FieldHelpText id="reset-password-help">{a.passwordHelp}</FieldHelpText>
+            <FieldHelpText id="reset-password-help" className="sr-only">{a.passwordHelp}</FieldHelpText>
           )}
 
-          <FieldLabel htmlFor="reset-confirm-password" className="mt-6">
+          <FieldLabel htmlFor="reset-confirm-password" className="mt-4">
             {t.auth.confirmPasswordLabel}
           </FieldLabel>
           <PasswordInput
@@ -375,17 +364,14 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
             size="block"
             busy={isSubmitting}
             busyLabel={a.savingPassword}
-            className="mt-6"
+            className="mt-5"
           >
             {t.auth.reset.submit}
           </Button>
         </form>
 
         <Hairline />
-        <p className="mt-5 text-[15px] leading-[22px] font-bold text-fg">
-          {t.auth.otpChannelTitle}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-7 gap-y-1">
+        <div className="mt-3 flex flex-col items-start">
           {/* One button through wait · requesting · ready, kept focusable while locked. */}
           <TextAction
             tone={cooldown > 0 && !resending ? "muted" : "link"}
@@ -407,6 +393,13 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
           >
             {t.auth.otpChooseAnother}
           </TextAction>
+          <TextAction
+            locked={resending || isSubmitting}
+            onClick={changePhone}
+            icon={<ArrowLeftRight aria-hidden size={18} />}
+          >
+            {t.auth.changePhone}
+          </TextAction>
         </div>
         <span aria-live="polite" className="sr-only">
           {resending ? t.auth.reset.requesting : ""}
@@ -415,13 +408,29 @@ export function ForgotPasswordForm({ returnTo }: { returnTo?: string | null } = 
     );
   }
 
+  const backClass = cn(buttonVariants({ variant: "secondary", size: "icon-bar" }), "rounded-full");
+
   return (
     <div>
-      <StepRail
-        label={a.stepsReset}
-        current={stepIndex}
-        steps={[t.auth.stepPhone, t.auth.stepCode, t.auth.reset.newPasswordLabel]}
-      />
+      <div className="mb-4 flex min-h-[60px] items-center justify-between gap-4">
+        {step === "method" ? (
+          <Button type="button" variant="secondary" size="icon-bar" className="rounded-full"
+            aria-label={t.common.back} disabled={sendingChannel !== null} onClick={changePhone}>
+            <BackIcon aria-hidden size={20} />
+          </Button>
+        ) : (
+          <Link href={signInHref} className={backClass} aria-label={t.common.back}>
+            <BackIcon aria-hidden size={20} />
+          </Link>
+        )}
+        <div className="w-24">
+          <StepRail
+            label={a.stepsReset}
+            current={stepIndex}
+            steps={[t.auth.stepPhone, t.auth.stepCode, t.auth.reset.newPasswordLabel]}
+          />
+        </div>
+      </div>
       {content}
     </div>
   );

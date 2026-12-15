@@ -63,3 +63,22 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
+
+.phoneFullscreenTop {
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.phoneFullscreenBottom {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+@media (orientation: landscape) {
+  .phoneFullscreenTop, .phoneFullscreenBottom {
+    left: max(36px, env(safe-area-inset-left, 0px));
+    right: max(36px, env(safe-area-inset-right, 0px));
+  }
+}

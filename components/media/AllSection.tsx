@@ -7,14 +7,12 @@ import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
 import { Button } from "@/components/ui/button";
 import type { ActivePill } from "@/components/browse/ActiveFilterPills";
-import type { GridDensity } from "@/components/browse/PosterGrid";
 import { useSection } from "@/lib/i18n/sections/define";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { cn } from "@/lib/utils";
 import {
   AllSectionHeader,
   AppliedFilters,
-  DensitySwitch,
   FilterButton,
   GenreChipRow,
   InfiniteSentinel,
@@ -23,7 +21,7 @@ import {
 
 /**
  * THE "ALL …" SECTION of a hub (Media.dc.html "All movies", MediaSeries
- * "All series"): heading + live count, sort chip, density switch, "Sort &
+ * "All series"): heading + live count, sort chip, "Sort &
  * filter", the genre chip rail, removable pills with Clear all, then the
  * infinite poster grid ending in a loading row — or the no-match / error
  * state. Everything it shows is handed in; the hub owns the data.
@@ -37,8 +35,6 @@ export const AllSection = forwardRef<
     sort: string;
     sortOptions: { value: string; label: string }[];
     onSortChange: (sort: string) => void;
-    density: GridDensity;
-    onDensityChange: (density: GridDensity) => void;
     activeCount: number;
     onOpenFilters: () => void;
     genres: string[];
@@ -82,7 +78,6 @@ export const AllSection = forwardRef<
         tools={
           <>
             <SortSelect value={props.sort} options={props.sortOptions} onChange={props.onSortChange} />
-            <DensitySwitch density={props.density} onChange={props.onDensityChange} />
             <FilterButton count={props.activeCount} onClick={props.onOpenFilters} />
           </>
         }
@@ -108,7 +103,7 @@ export const AllSection = forwardRef<
       ) : (
         <>
           <CardGrid
-            kind={props.density === "compact" ? "posters-compact" : "posters"}
+            kind="posters"
             aria-busy={props.isLoading || props.isFetchingNextPage || undefined}
             className={cn(
               "mt-[22px] transition-opacity duration-200",

@@ -19,13 +19,9 @@ import {
   type ContentsDrawerTab,
 } from "./ReaderChrome";
 import {
-  BackIcon,
   BookGlyph,
   CloudOffReaderIcon,
-  CollapseIcon,
   DeviceIcon,
-  ExpandIcon,
-  ForwardChevronIcon,
   Ornament,
   ReaderSearchIcon,
   RibbonIcon,
@@ -37,7 +33,6 @@ import { DEFAULT_READER_SETTINGS, hasMyanmar, LINE_HEIGHT_VALUE, loadReaderSetti
 import { useAnnotations } from "./reader-annotations";
 import {
   chapterMinutesCached,
-  minutesLeft,
 } from "./reading-time";
 import { ChapterPaginator, type ChapterPaginatorHandle } from "./ChapterPaginator";
 import { DOT_COLOR, SelectionAnnotator, wrapBlockRange } from "./SelectionAnnotator";
@@ -47,7 +42,6 @@ import { composeChapterDoc, sectionIdAtDepth } from "./chapter-sections";
 import { savedChapterDepth } from "./saved-depth";
 import { useFullscreen } from "./use-fullscreen";
 import { useWakeLock } from "./use-wake-lock";
-import { ShortcutsHelp } from "./reader-shortcuts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
@@ -124,10 +118,8 @@ export function ChapterReader({
   const [contentsOpen, setContentsOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState("contents");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [selectionActive, setSelectionActive] = useState(false);
   const [searchFocusSignal, setSearchFocusSignal] = useState(0);
-  const [pageInfo, setPageInfo] = useState({ page: 1, pages: 1 });
   /** Chapter depth mirrored into state (coarsely) for the % / min-left label. */
   const [depthState, setDepthState] = useState(0);
 
@@ -181,7 +173,7 @@ export function ChapterReader({
 
   // The bars stay up while any panel (or a live selection) is open.
   const { visible: chromeVisible } = useReaderChrome(
-    contentsOpen || settingsOpen || shortcutsOpen || selectionActive,
+    contentsOpen || settingsOpen || selectionActive,
     { autoHide: settings.autoHideChrome },
   );
 
@@ -639,16 +631,13 @@ export function ChapterReader({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       switch (e.key) {
-        case "?":
-          setShortcutsOpen(true);
-          return;
         case "Escape":
           // Open panels close themselves on their own Escape listeners; when
           // nothing is open, Escape leaves fullscreen.
           if (
             !contentsOpen &&
             !settingsOpen &&
-            !shortcutsOpen &&
+
             fullscreen.active
           )
             fullscreen.toggle();
@@ -721,7 +710,6 @@ export function ChapterReader({
     openSearch,
     contentsOpen,
     settingsOpen,
-    shortcutsOpen,
     fullscreen,
   ]);
 
@@ -731,7 +719,6 @@ export function ChapterReader({
     chapterId && composed.doc
       ? chapterMinutesCached(minutesCache.current, chapterId, composed.doc)
       : 0;
-  const minsLeft = minutesLeft(chapterMinutes, depthState);
   const overallPct =
     chapters.length > 0 && index >= 0
       ? Math.min(
@@ -1153,7 +1140,7 @@ export function ChapterReader({
     >
       {/* Top bar — floats over the page and fades while reading. */}
       <ReaderBar visible={chromeVisible}>
-        <div className="mx-auto flex h-16 w-full items-center gap-1 px-[clamp(8px,2vw,24px)]">
+        <div className="mx-auto flex h-16 w-full items-center gap-1 px-[clamp(8px,2vw,24px)] max-desk:h-[60px] max-desk:gap-0.5 max-desk:px-2">
           <CloseBookLink bookId={book.id} />
           <ContentsToggle
             expanded={contentsOpen && drawerTab !== "search"}
@@ -1163,17 +1150,16 @@ export function ChapterReader({
             }}
           />
 
-          <div className="min-w-0 flex-1 text-center max-desk:hidden">
-            <p className="m-0 truncate text-[15px] leading-5 font-extrabold" style={{ color: "var(--ink)" }}>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="m-0 truncate text-[15px] leading-5 font-extrabold max-desk:text-xs max-desk:font-semibold" style={{ color: "var(--ink)" }}>
               {book.title}
             </p>
             {chapter && index >= 0 && (
-              <p className="m-0 truncate text-[12px] leading-[17px] font-semibold" style={{ color: "var(--ink-faint)" }}>
+              <p className="m-0 truncate text-[12px] leading-[17px] font-semibold max-desk:hidden" style={{ color: "var(--ink-faint)" }}>
                 {`${r.chapterLabel(index + 1)} · ${chapter.title}`}
               </p>
             )}
           </div>
-          <span aria-hidden className="flex-1 desk:hidden" />
 
           <ReaderButton label={r.searchInBook} onClick={openSearch}>
             <ReaderSearchIcon size={21} />
@@ -1209,15 +1195,6 @@ export function ChapterReader({
             />
           </div>
 
-          {fullscreen.supported && (
-            <ReaderButton
-              label={fullscreen.active ? r.exitFullscreen : r.fullscreen}
-              onClick={fullscreen.toggle}
-              className="max-desk:hidden"
-            >
-              {fullscreen.active ? <CollapseIcon size={19} /> : <ExpandIcon size={19} />}
-            </ReaderButton>
-          )}
         </div>
       </ReaderBar>
 
@@ -1245,13 +1222,6 @@ export function ChapterReader({
               initialDepth={paginatorSeedDepth.current}
               layoutSignal={`${settings.scale}:${settings.lineHeight}:${settings.fontFamily}:${settings.width}:${settings.margins}:${settings.textAlign}:${settings.showChapterTitle}`}
               onDepth={reportDepth}
-              onPageInfo={(page, pages) =>
-                setPageInfo((prev) =>
-                  prev.page === page && prev.pages === pages
-                    ? prev
-                    : { page, pages },
-                )
-              }
               onNextChapter={next ? () => goTo(next.id) : undefined}
               onPrevChapter={previous ? () => goTo(previous.id) : undefined}
             >
@@ -1288,47 +1258,13 @@ export function ChapterReader({
 
       {/* Bottom bar — where you are in the book, the way a printed folio
           sits at the foot of the page; the crimson line is how far. */}
-      <ReaderBar visible={chromeVisible} position="bottom" progress={overallPct}>
-        <div className="mx-auto flex h-[60px] w-full items-center justify-between gap-1 px-[clamp(8px,2vw,24px)]">
-          <ReaderButton
-            label={previous ? p.previousChapterNamed(previous.title) : r.previousChapter}
-            onClick={() => previous && goTo(previous.id)}
-            disabled={!previous}
-            className="max-w-[30%] justify-start pr-3.5 pl-2"
-          >
-            <BackIcon size={20} className="shrink-0" />
-            {previous && <span className="truncate max-desk:hidden">{previous.title}</span>}
-          </ReaderButton>
-
-          <p
-            className="m-0 min-w-0 flex-1 truncate text-center text-[13px] leading-[18px] font-semibold tabular-nums"
-            style={{ color: "var(--ink-faint)" }}
-          >
-            {index >= 0 && (
-              <>
-                {r.chapterOf(index + 1, chapters.length)}
-                {/* With the in-content title (and its ~N min line) hidden,
-                    the chapter estimate moves down here. */}
-                {!settings.showChapterTitle &&
-                  chapterMinutes > 0 &&
-                  ` · ${r.estMinutes(chapterMinutes)}`}
-                {` · ${r.percentRead(overallPct)}`}
-                {chapterMinutes > 0 && ` · ${r.estMinutesLeft(minsLeft)}`}
-                {paginated &&
-                  ` · ${r.pageOfShort(pageInfo.page, pageInfo.pages)}`}
-              </>
-            )}
-          </p>
-
-          <ReaderButton
-            label={next ? p.nextChapterNamed(next.title) : r.nextChapter}
-            onClick={() => next && goTo(next.id)}
-            disabled={!next}
-            className="max-w-[30%] justify-end pr-2 pl-3.5"
-          >
-            {next && <span className="truncate max-desk:hidden">{next.title}</span>}
-            <ForwardChevronIcon size={20} className="shrink-0" />
-          </ReaderButton>
+      <ReaderBar visible={chromeVisible} position="bottom" progress={overallPct} phoneProgress={Math.round(depthState * 100)}>
+        <div className="mx-auto flex h-[60px] w-full items-center justify-center px-gutter max-desk:h-9">
+          {index >= 0 && (
+            <p className="m-0 truncate text-center text-xs font-semibold nums" style={{ color: "var(--ink-faint)" }}>
+              {r.chapterOf(index + 1, chapters.length)} · {r.percentRead(Math.round(depthState * 100))}
+            </p>
+          )}
         </div>
       </ReaderBar>
 
@@ -1342,12 +1278,6 @@ export function ChapterReader({
         tabs={drawerTabs}
         activeTab={drawerTab}
         onTabChange={setDrawerTab}
-      />
-
-      <ShortcutsHelp
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        themeClass={READER_THEME_CLASS[settings.theme]}
       />
 
       <ReaderDimOverlay brightness={settings.brightness} />

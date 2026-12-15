@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Modal } from "@/components/system/Modal";
 import { useLanguage } from "@/lib/context/language-context";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -9,12 +9,10 @@ import { playText } from "@/lib/i18n/sections/play";
 import { cn } from "@/lib/utils";
 import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, clampScale, READER_FONT_CLASS, READER_THEME_CLASS, READER_THEME_SWATCH, READER_THEMES, SCALE_MAX, SCALE_MIN, SCALE_STEP, SIZE_PRESET_ORDER, SIZE_PRESETS, type PageBackgroundId, type ReaderSettingsV2, type SizePresetId } from "./reader-settings";
 import { useFullscreen } from "./use-fullscreen";
-import { ShortcutsHelp } from "./reader-shortcuts";
 import { MARQUEE_PANEL_VARS, PanelOverline } from "./ReaderChrome";
 import {
   ChevronDownGlyph,
   CloseBookIcon,
-  KeyboardIcon,
   MinusIcon,
   MoonIcon,
   PlusGlyph,
@@ -58,6 +56,7 @@ export interface ReaderSettingsPanelProps {
   zoom?: ReaderZoomControls;
   /** Rotate button (page readers). Hidden when absent. */
   onRotate?: () => void;
+  onShowThumbnails?: () => void;
   /** Override the built-in document-level fullscreen wiring if the reader owns one. */
   fullscreen?: { supported: boolean; active: boolean; toggle: () => void };
 }
@@ -212,6 +211,7 @@ export function ReaderSettingsPanel({
   dismissRef,
   zoom,
   onRotate,
+  onShowThumbnails,
   fullscreen,
 }: ReaderSettingsPanelProps) {
   const { t } = useLanguage();
@@ -219,8 +219,7 @@ export function ReaderSettingsPanel({
   const p = useSection(playText);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const isSheet = useMediaQuery("(max-width: 719px)");
-  const finePointer = useMediaQuery("(pointer: fine)");
+  const isSheet = useMediaQuery("(width < 45rem)");
 
   // Expansion is session state on purpose — the panel always reopens in its
   // predictable shape.
@@ -233,7 +232,6 @@ export function ReaderSettingsPanel({
   const toggleSection = (id: keyof typeof sections) =>
     setSections((s) => ({ ...s, [id]: !s[id] }));
 
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const internalFullscreen = useFullscreen();
   const fs = fullscreen ?? internalFullscreen;
@@ -246,7 +244,7 @@ export function ReaderSettingsPanel({
    * only ever cover the bar. (The <sm sheet is portalled and uses a scrim.)
    */
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSheet) return;
     const onPointerDown = (e: PointerEvent) => {
       const inside = dismissRef?.current ?? rootRef.current;
       if (inside && !inside.contains(e.target as Node)) onOpenChange(false);
@@ -254,8 +252,7 @@ export function ReaderSettingsPanel({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onOpenChange(false);
     };
-    if (!isSheet)
-      document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
@@ -442,15 +439,6 @@ export function ReaderSettingsPanel({
         ]}
       />
       <SegmentRow
-        label={r.readingMode}
-        value={settings.textPageMode}
-        onSelect={(textPageMode) => onChange({ textPageMode })}
-        options={[
-          { id: "scroll" as const, label: r.modeScroll },
-          { id: "paginated" as const, label: r.modePaginated },
-        ]}
-      />
-      <SegmentRow
         label={r.lineSpacing}
         value={settings.lineHeight}
         onSelect={(lineHeight) => onChange({ lineHeight })}
@@ -598,37 +586,26 @@ export function ReaderSettingsPanel({
         onChange={(autoHideChrome) => onChange({ autoHideChrome })}
       />
       {fs.supported && <SwitchRow label={r.fullscreen} checked={fs.active} onChange={() => fs.toggle()} />}
-      {finePointer && (
-        <button
-          type="button"
-          onClick={() => setShortcutsOpen(true)}
-          className="focus-ring mt-1 flex h-12 w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-2 text-left text-[15px] font-semibold text-fg-body transition-colors hover:bg-tonal-ghost"
-        >
-          <KeyboardIcon size={20} className="shrink-0 text-fg-muted" />
-          <span className="min-w-0 flex-1 truncate">{r.shortcuts}</span>
-          <kbd className="h-[22px] rounded-badge bg-raised px-[7px] font-sans text-[12px] leading-[22px] font-bold text-fg-muted">
-            ?
-          </kbd>
-        </button>
-      )}
     </>
   );
 
   const body = (
     <>
-      <div className="flex h-[52px] items-center justify-between">
-        <h2 id="reader-settings-title" className="m-0 text-lg leading-6 font-extrabold text-fg">
-          {r.settingsTitle}
-        </h2>
-        <button
-          type="button"
-          onClick={() => onOpenChange(false)}
-          aria-label={t.common.close}
-          className="focus-ring -mr-1.5 flex size-10 cursor-pointer items-center justify-center rounded-full border-0 bg-tonal-faint text-fg transition-colors hover:bg-tonal-soft"
-        >
-          <CloseBookIcon size={18} strokeWidth={2} />
-        </button>
-      </div>
+      {!isSheet && (
+        <div className="flex h-[52px] items-center justify-between">
+          <h2 id="reader-settings-title" className="m-0 text-lg leading-6 font-extrabold text-fg">
+            {r.settingsTitle}
+          </h2>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label={t.common.close}
+            className="focus-ring -mr-1.5 flex size-10 cursor-pointer items-center justify-center rounded-full border-0 bg-tonal-faint text-fg transition-colors hover:bg-tonal-soft"
+          >
+            <CloseBookIcon size={18} strokeWidth={2} />
+          </button>
+        </div>
+      )}
 
       <SectionHeader
         label={r.sectionAppearance}
@@ -656,7 +633,14 @@ export function ReaderSettingsPanel({
             open={sections.page}
             onToggle={() => toggleSection("page")}
           />
-          {sections.page && <div className="pb-3">{page}</div>}
+          {sections.page && <div className="pb-3">
+            {page}
+            {isSheet && onShowThumbnails && (
+              <button type="button" onClick={onShowThumbnails} className={cn(squareTool, "mt-3 px-3.5")}>
+                {r.thumbnails}
+              </button>
+            )}
+          </div>}
         </>
       )}
 
@@ -667,41 +651,14 @@ export function ReaderSettingsPanel({
       />
       {sections.behavior && <div>{behavior}</div>}
 
-      <ShortcutsHelp
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        themeClass={READER_THEME_CLASS[settings.theme]}
-      />
     </>
   );
 
   if (isSheet) {
-    // Bottom sheet, portalled to <body>: `fixed` inside the transformed
-    // ReaderBar is trapped in the bar. The wrapper re-applies the theme
-    // class because the CSS vars live on the reader root, not on <body>.
-    return createPortal(
-      <div className={READER_THEME_CLASS[settings.theme]}>
-        <button
-          type="button"
-          aria-label={t.common.close}
-          onClick={() => onOpenChange(false)}
-          className="fixed inset-0 z-[60] cursor-default border-0 bg-overlay"
-        />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reader-settings-title"
-          className="fixed inset-x-0 bottom-0 z-[60] max-h-[82dvh] overflow-y-auto rounded-t-[20px] bg-popover px-[18px] pt-2 text-fg shadow-[0_-24px_64px_rgba(0,0,0,0.5)]"
-          style={{
-            ...MARQUEE_PANEL_VARS,
-            paddingBottom: "calc(18px + env(safe-area-inset-bottom, 0px))",
-          }}
-        >
-          <span aria-hidden className="mx-auto mb-1 block h-[5px] w-10 rounded-[3px] bg-white/24" />
-          {body}
-        </div>
-      </div>,
-      document.body,
+    return (
+      <Modal open={open} onOpenChange={onOpenChange} title={r.settingsTitle} className="max-desk:max-h-[82dvh]!" bodyClassName="max-desk:gap-0">
+        <div className={READER_THEME_CLASS[settings.theme]} style={MARQUEE_PANEL_VARS}>{body}</div>
+      </Modal>
     );
   }
 

@@ -17,11 +17,6 @@ export default function NotificationsPage() {
     queryClient.invalidateQueries({ queryKey: ["notifications"] });
   };
 
-  const handleClearAll = async () => {
-    await notificationService.clearAll();
-    queryClient.invalidateQueries({ queryKey: ["notifications"] });
-  };
-
   const handleNotificationClick = async (notification: AppNotification) => {
     if (!notification.isRead) {
       await notificationService.markAsRead(notification.id);
@@ -36,7 +31,6 @@ export default function NotificationsPage() {
       isError={isError}
       onRetry={() => refetch()}
       onMarkAllRead={handleMarkAllRead}
-      onClearAll={handleClearAll}
       onNotificationClick={handleNotificationClick}
     />
   );

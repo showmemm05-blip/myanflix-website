@@ -46,7 +46,6 @@ import type { PlayerEpisodeProgress } from "@/types/series";
 import { DetailHero, HeroChips, HeroProgress, HeroSynopsisToggle } from "../../movie/_detail/DetailHero";
 import {
   CastRow,
-  CountTiles,
   DetailColumns,
   DetailsPanel,
   TitleNotFound,
@@ -354,17 +353,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
       <div className="mt-8 flex flex-col gap-[clamp(36px,3.4vw,52px)]">
         <DetailColumns
           asideLabel={s.aboutSeries}
-          aside={
-            <>
-              <CountTiles
-                tiles={[
-                  { label: t.seriesDetail.seasons, value: seasons.size },
-                  { label: t.seriesDetail.episodes, value: episodes?.length ?? 0 },
-                ]}
-              />
-              <DetailsPanel facts={facts} />
-            </>
-          }
+          aside={<DetailsPanel facts={facts} />}
         >
           <section
             id="episodes"

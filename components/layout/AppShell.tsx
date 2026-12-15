@@ -4,12 +4,11 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
-import { Footer } from "@/components/footer/Footer";
 import { Dock } from "@/components/layout/Dock";
 import { MediaChipStrip } from "@/components/layout/MediaChipStrip";
 import { AuthTopBarHeader, TopBarHeader } from "@/components/layout/TopBar";
 import { ShellProvider, useShellState } from "@/components/layout/shell-context";
-import { isAuthRoute, isImmersiveRoute, isMediaHubRoute } from "@/components/system/nav";
+import { hasPhoneDock, isAuthRoute, isImmersiveRoute, isMediaHubRoute } from "@/components/system/nav";
 import { useSection } from "@/lib/i18n/sections/define";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { cn } from "@/lib/utils";
@@ -33,7 +32,7 @@ const FeedbackDialog = dynamic(
  * - The Media chip strip under the bar on every /media page.
  * - Under 720px the floating dock replaces the nav, and content keeps 104px
  *   clear at the bottom.
- * - The quiet footer on long pages; one shared feedback dialog.
+ * - A shared feedback dialog for Profile.
  * - Sign-in pages get the minimal bar (logo + language); the player gets no
  *   chrome at all (full screen).
  * - A skip link to the main content.
@@ -42,14 +41,7 @@ const FeedbackDialog = dynamic(
  * under the bar (`under-bar`) and sub-bars can stick under it
  * (`sticky-under-bar`).
  */
-export function AppShell({
-  children,
-  showFooter = true,
-}: {
-  children: React.ReactNode;
-  /** false hides the footer (pages where nothing should sit below the content). */
-  showFooter?: boolean;
-}) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // Mounted from the first open on (so it can animate closed).
@@ -70,7 +62,7 @@ export function AppShell({
           {children}
         </main>
       ) : (
-        <ShellFrame variant={auth ? "auth" : "default"} showFooter={showFooter && !auth}>
+        <ShellFrame variant={auth ? "auth" : "default"}>
           {children}
         </ShellFrame>
       )}
@@ -82,18 +74,17 @@ export function AppShell({
 function ShellFrame({
   children,
   variant,
-  showFooter,
 }: {
   children: React.ReactNode;
   variant: "default" | "auth";
-  showFooter: boolean;
 }) {
   const pathname = usePathname();
   const s = useSection(shellText);
   const shell = useShellState();
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const withStrip = variant === "default" && isMediaHubRoute(pathname);
+  const withStrip = variant === "default" && isMediaHubRoute(pathname) &&
+    pathname !== "/media/movies/recommended" && pathname !== "/media/categories" && pathname !== "/media/genre";
   const overHero = variant === "default" && Boolean(shell?.overHero);
   const setSlot = shell?.setSlot;
 
@@ -150,7 +141,8 @@ function ShellFrame({
         withStrip
           ? "[--shell-bar-h:124px] max-desk:[--shell-bar-h:112px]"
           : "[--shell-bar-h:72px] max-desk:[--shell-bar-h:60px]",
-        variant === "default" && "pb-dock",
+        variant === "auth" && "max-desk:[--shell-bar-h:0px]",
+        variant === "default" && hasPhoneDock(pathname) && "pb-dock",
       )}
     >
       <a
@@ -166,7 +158,7 @@ function ShellFrame({
         // (globals.css clears the bar for that case before any code runs).
         // From then on the layout effect above drives --glass-a/data-glass.
         data-shell-bar=""
-        className="sticky top-0 z-50 transition-[background-color] duration-[250ms] [--glass-a:1]"
+        className={cn("sticky top-0 z-50 transition-[background-color] duration-[250ms] [--glass-a:1]", variant === "auth" && "max-desk:hidden")}
         style={{
           backgroundColor: "rgba(8, 8, 11, calc(0.4 * var(--glass-a)))",
           WebkitBackdropFilter: "blur(calc(24px * var(--glass-a))) saturate(calc(1 + 0.4 * var(--glass-a)))",
@@ -182,8 +174,6 @@ function ShellFrame({
       <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {children}
       </main>
-
-      {showFooter && <Footer />}
 
       {variant === "default" && <Dock />}
     </div>

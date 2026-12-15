@@ -8,6 +8,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { Modal } from "@/components/system/Modal";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { playText } from "@/lib/i18n/sections/play";
@@ -165,17 +167,21 @@ export function ReaderBar({
   visible,
   position = "top",
   progress,
+  phoneProgress = progress,
   children,
 }: {
   visible: boolean;
   position?: "top" | "bottom";
   progress?: number;
+  phoneProgress?: number;
   children: React.ReactNode;
 }) {
   return (
     <div
+      inert={!visible}
       className={cn(
-        "fixed inset-x-0 z-40 backdrop-blur-[20px] transition-all duration-300",
+        "fixed inset-x-0 z-40 backdrop-blur-[20px] transition-all duration-300 max-desk:translate-y-0! max-desk:transition-opacity max-desk:duration-180",
+        position === "bottom" && "max-desk:border-t max-desk:border-[var(--rule)] max-desk:pt-3.5 max-desk:pb-[max(8px,env(safe-area-inset-bottom))]!",
         position === "top" ? "top-0" : "bottom-0",
         visible
           ? "translate-y-0 opacity-100"
@@ -197,12 +203,15 @@ export function ReaderBar({
       {progress !== undefined && (
         <span
           aria-hidden
-          className="absolute inset-x-0 top-0 h-[3px]"
+          className="h-[3px] overflow-hidden rounded-sm max-desk:mx-5 desk:absolute desk:inset-x-0 desk:top-0"
           style={{ background: "var(--rule)" }}
         >
           <span
-            className="block h-[3px] bg-crimson transition-[width] duration-300"
-            style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+            className="block h-[3px] rounded-sm bg-crimson transition-[width] duration-300 max-desk:w-[var(--progress-phone)] desk:w-[var(--progress-desktop)]"
+            style={{
+              "--progress-desktop": `${Math.max(0, Math.min(100, progress))}%`,
+              "--progress-phone": `${Math.max(0, Math.min(100, phoneProgress ?? progress))}%`,
+            } as React.CSSProperties}
           />
         </span>
       )}
@@ -317,6 +326,7 @@ export function ContentsDrawer({
   tabs,
   activeTab,
   onTabChange,
+  scanned = false,
   children,
 }: {
   open: boolean;
@@ -335,10 +345,12 @@ export function ContentsDrawer({
   /** Controlled active tab id (the search toolbar button opens straight to Search). */
   activeTab?: string;
   onTabChange?: (id: string) => void;
+  scanned?: boolean;
   children?: React.ReactNode;
 }) {
   const { t } = useLanguage();
   const p = useSection(playText);
+  const phone = useMediaQuery("(width < 45rem)");
 
   // Uncontrolled fallback so a tabbed drawer works without wiring state.
   const [internalTab, setInternalTab] = useState<string | undefined>(undefined);
@@ -352,13 +364,71 @@ export function ContentsDrawer({
 
   // Escape closes it, like any other overlay.
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, phone]);
+
+  const tabStrip = tabs && tabs.length > 0 ? (
+    <div
+      role="tablist"
+      aria-label={p.panels}
+      className={cn("grid gap-0.5 rounded-[12px] bg-raised p-[3px]", !phone && "mx-4")}
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+    >
+      {tabs.map((tab) => {
+        const selected = tab.id === active?.id;
+        return (
+          <button
+            key={tab.id}
+            id={`reader-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls="reader-tabpanel"
+            onClick={() => selectTab(tab.id)}
+            className={cn(
+              "focus-ring h-9 min-w-0 cursor-pointer truncate rounded-[10px] border-0 px-1 text-[13px] transition-colors",
+              selected ? "bg-play font-extrabold text-ink" : "bg-transparent font-bold text-fg-muted hover:text-fg",
+            )}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+  const tabPanel = (
+    <div
+      id={tabs && tabs.length > 0 ? "reader-tabpanel" : undefined}
+      role={tabs && tabs.length > 0 ? "tabpanel" : undefined}
+      aria-labelledby={active ? `reader-tab-${active.id}` : undefined}
+      className={cn("min-h-0 flex-1 overflow-y-auto pt-3 pb-5 [scrollbar-width:thin]", !phone && "px-3")}
+    >
+      {tabs && tabs.length > 0 ? (
+        active?.content
+      ) : (
+        <>
+          <PanelOverline className="px-2 pb-2">{t.book.reader.contents}</PanelOverline>
+          {children}
+        </>
+      )}
+    </div>
+  );
+
+  if (phone) {
+    return (
+      <Modal open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t.book.reader.contents}
+        className={scanned ? "max-desk:h-[75dvh]" : "max-desk:h-[90dvh]"}
+        bodyClassName="gap-0 max-desk:gap-0">
+        {tabStrip}
+        {tabPanel}
+      </Modal>
+    );
+  }
 
   return (
     <>
@@ -413,51 +483,8 @@ export function ContentsDrawer({
           </p>
         )}
 
-        {tabs && tabs.length > 0 && (
-          <div
-            role="tablist"
-            aria-label={p.panels}
-            className="mx-4 grid gap-0.5 rounded-[12px] bg-raised p-[3px]"
-            style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-          >
-            {tabs.map((tab) => {
-              const selected = tab.id === active?.id;
-              return (
-                <button
-                  key={tab.id}
-                  id={`reader-tab-${tab.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls="reader-tabpanel"
-                  onClick={() => selectTab(tab.id)}
-                  className={cn(
-                    "focus-ring h-9 min-w-0 cursor-pointer truncate rounded-[10px] border-0 px-1 text-[13px] transition-colors",
-                    selected ? "bg-play font-extrabold text-ink" : "bg-transparent font-bold text-fg-muted hover:text-fg",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div
-          id={tabs && tabs.length > 0 ? "reader-tabpanel" : undefined}
-          role={tabs && tabs.length > 0 ? "tabpanel" : undefined}
-          aria-labelledby={active ? `reader-tab-${active.id}` : undefined}
-          className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-5 [scrollbar-color:rgba(128,128,128,0.35)_transparent] [scrollbar-width:thin]"
-        >
-          {tabs && tabs.length > 0 ? (
-            active?.content
-          ) : (
-            <>
-              <PanelOverline className="px-2 pb-2">{t.book.reader.contents}</PanelOverline>
-              {children}
-            </>
-          )}
-        </div>
+        {tabStrip}
+        {tabPanel}
 
         <Link
           href={`/books/${bookId}`}

@@ -14,6 +14,7 @@ import {
 } from "@/components/wallet/icons";
 import { useLanguage } from "@/lib/context/language-context";
 import type { TranslationShape } from "@/lib/i18n/translations";
+import { moneyDate, moneyTime } from "./format";
 import type { Transaction, TransactionType } from "@/types/transaction";
 
 /**
@@ -54,22 +55,23 @@ export function transactionKind(type: TransactionType, t: TranslationShape) {
 /** THE transaction row (the wallet's "Recent transactions" list). */
 export function TransactionRow({
   transaction,
-  meta,
   as,
   masked,
   className,
+  table,
 }: {
   transaction: Transaction;
-  /** The detail line, e.g. "Movie purchase · 2:14 PM". */
-  meta?: string;
   /** `li` when the caller wraps the rows in a real list. */
   as?: ElementType;
   masked?: boolean;
   className?: string;
+  table?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const kind = transactionKind(transaction.type, t);
   const Icon = kind.icon;
+  const time = moneyTime(transaction.createdAt, language);
+  const status = transaction.type === "WITHDRAWAL" && transaction.status === "FAILED" ? "REFUNDED" : transaction.status;
   return (
     <LedgerRow
       as={as}
@@ -77,11 +79,12 @@ export function TransactionRow({
       leading={<Icon size={20} />}
       tone={kind.tone}
       title={transaction.movieTitle ?? kind.label}
-      meta={meta}
+      meta={table ? undefined : transaction.movieTitle ? `${kind.label} · ${time}` : time}
       amount={transaction.amount}
       credit={kind.credit}
-      status={transaction.status}
+      status={status}
       masked={masked}
+      columns={table ? { type: kind.label, date: `${moneyDate(transaction.createdAt, language)} · ${time}` } : undefined}
     />
   );
 }

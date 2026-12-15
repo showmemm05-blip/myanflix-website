@@ -1,7 +1,9 @@
 import type { ElementType, ReactNode } from "react";
 import { AlertCircleIcon } from "@/components/system";
 import { cn } from "@/lib/utils";
-import { StatusChip, type LedgerStatus } from "@/components/wallet/status";
+import { useSection } from "@/lib/i18n/sections/define";
+import { walletText } from "@/lib/i18n/sections/wallet";
+import { WalletStatus, type LedgerStatus } from "@/components/wallet/status";
 
 /** The icon tile's colour family (Wallet / Transactions boards). */
 export type LedgerTone = "inflow" | "outflow" | "buy" | "sub" | "adj" | "logo";
@@ -20,7 +22,7 @@ export const MASKED_FIGURE = "••••••";
 
 /** "12,500" or "••••••" — the figure without the unit. */
 export function figure(amount: number, masked = false): string {
-  return masked ? MASKED_FIGURE : amount.toLocaleString("en-US");
+  return masked ? MASKED_FIGURE : Number(amount).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 /**
@@ -44,6 +46,7 @@ export function LedgerRow({
   note,
   masked = false,
   className,
+  columns,
 }: {
   /** Render as a different element — `li` inside a real list, for instance. */
   as?: ElementType;
@@ -61,7 +64,49 @@ export function LedgerRow({
   /** Hide the figure (the wallet hero's eye button). */
   masked?: boolean;
   className?: string;
+  /** Display the entry as a desktop table row. */
+  columns?: { type: string; date: string };
 }) {
+  const w = useSection(walletText);
+  const tile = (
+    <span aria-hidden className={cn("flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px]", TONE[tone])}>
+      {leading}
+    </span>
+  );
+  const detail = (
+    <div className="min-w-0 flex-1">
+      <p className="wrap-anywhere text-[15px] leading-[22px] font-bold text-fg">{title}</p>
+      {meta && <p className="mt-0.5 truncate text-[13px] leading-[18px] text-fg-faint nums">{meta}</p>}
+    </div>
+  );
+  const amountText = (
+    <span className={cn("text-[15px] leading-[22px] font-extrabold whitespace-nowrap nums", credit ? "text-money" : "text-fg")}>
+      {masked && <span className="sr-only">{w.amountHidden}</span>}
+      <span aria-hidden={masked || undefined}>{credit ? "+" : "−"}{figure(amount, masked)} Ks</span>
+    </span>
+  );
+  const noteText = note && (
+    <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-[18px] text-danger">
+      <AlertCircleIcon size={14} className="mt-0.5 shrink-0" />
+      <span className="line-clamp-3">{note}</span>
+    </p>
+  );
+
+  if (columns) {
+    return (
+      <tr className="border-t border-hairline transition-colors duration-150 hover:bg-tonal-ghost">
+        <td className="px-3 py-3">
+          <div className="flex items-center gap-3.5">{tile}{detail}</div>
+          {noteText && <div className="pl-[58px]">{noteText}</div>}
+        </td>
+        <td className="px-3 py-3 text-sm wrap-anywhere text-fg-body">{columns.type}</td>
+        <td className="px-3 py-3 text-sm text-fg-body nums">{columns.date}</td>
+        <td className="px-3 py-3">{status && <WalletStatus status={status} />}</td>
+        <td className="px-3 py-3 text-right">{amountText}</td>
+      </tr>
+    );
+  }
+
   return (
     <Component
       className={cn(
@@ -69,39 +114,15 @@ export function LedgerRow({
         className,
       )}
     >
-      <div className="flex items-center gap-3.5">
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px]",
-            TONE[tone],
-          )}
-        >
-          {leading}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] leading-[22px] font-bold text-fg">{title}</p>
-          {meta && <p className="mt-0.5 truncate text-[13px] leading-[18px] text-fg-faint nums">{meta}</p>}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <span
-            className={cn(
-              "text-[15px] leading-[22px] font-extrabold whitespace-nowrap nums",
-              credit ? "text-money" : "text-fg",
-            )}
-          >
-            {credit ? "+" : "−"}
-            {figure(amount, masked)} Ks
-          </span>
-          {status && <StatusChip status={status} />}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 max-[359px]:grid-cols-[auto_minmax(0,1fr)]">
+        {tile}
+        {detail}
+        <div className="flex flex-col items-end gap-1 max-[359px]:col-start-2 max-[359px]:mt-1 max-[359px]:items-start">
+          {amountText}
+          {status && <WalletStatus status={status} />}
         </div>
       </div>
-      {note && (
-        <p className="mt-2 flex items-start gap-1.5 pl-[58px] text-[13px] leading-[18px] text-danger">
-          <AlertCircleIcon size={14} className="mt-0.5 shrink-0" />
-          <span className="line-clamp-3">{note}</span>
-        </p>
-      )}
+      {noteText && <div className="pl-[58px]">{noteText}</div>}
     </Component>
   );
 }

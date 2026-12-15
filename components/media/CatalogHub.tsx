@@ -3,10 +3,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useQuery, type InfiniteData } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
 import { Film, Tv } from "lucide-react";
 
-import { LandscapeCard } from "@/components/cards";
 import type { FilterSheetFacets } from "@/components/filters/FilterSheet";
 import {
   DEFAULT_FILTERS,
@@ -15,20 +14,15 @@ import {
   type SeriesFilterState,
 } from "@/components/filters/filter-types";
 import type { ActivePill } from "@/components/browse/ActiveFilterPills";
-import { CrownIcon, Row, RowSkeleton, RowStack } from "@/components/system";
+import { Row, RowSkeleton, RowStack } from "@/components/system";
 import { ErrorState } from "@/components/empty/ErrorState";
-import { useHomeMovies } from "@/components/home/home-data";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
-import { useContinueWatching, useMovieFacets, useMoviesInfinite } from "@/hooks/use-movies";
+import { useMovieFacets, useMoviesInfinite, useRecommendedMovies } from "@/hooks/use-movies";
 import { useSeriesFacets, useSeriesInfinite } from "@/hooks/use-series";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
-import { formatDuration } from "@/lib/format";
 import { useSection } from "@/lib/i18n/sections/define";
 import { mediaText } from "@/lib/i18n/sections/media";
-import { shellText } from "@/lib/i18n/sections/shell";
-import { resumeHref } from "@/lib/player/resume";
-import { movieService } from "@/services/api/movieService";
 import type { PaginatedResponse } from "@/types/api";
 import type { Movie } from "@/types/movie";
 import type { SeriesListItem, SeriesSortOption } from "@/types/series";
@@ -135,20 +129,6 @@ function revealAll(el: HTMLElement | null) {
   el.focus({ preventScroll: true });
 }
 
-function SeeAllButton({ label, onClick }: { label: string; onClick: () => void }) {
-  const s = useSection(shellText);
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="mq-link cursor-pointer rounded-[6px] border-0 bg-transparent p-0 text-[15px] leading-5 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-    >
-      {s.seeAll}
-    </button>
-  );
-}
-
 /** A movie row that hides itself when it has nothing (or failed) — never an empty heading. */
 function MovieRow({
   title,
@@ -156,15 +136,13 @@ function MovieRow({
   movies,
   isLoading,
   onSeeAll,
-  crown = false,
   topRated = false,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   movies: Movie[] | undefined;
   isLoading: boolean;
   onSeeAll: () => void;
-  crown?: boolean;
   topRated?: boolean;
 }) {
   const m = useSection(mediaText);
@@ -172,18 +150,11 @@ function MovieRow({
   if (!movies || movies.length === 0) return null;
   return (
     <Row
-      title={
-        crown ? (
-          <span className="flex items-center gap-2">
-            <CrownIcon size={18} className="text-gold" />
-            {title}
-          </span>
-        ) : (
-          title
-        )
-      }
+      title={title}
       subtitle={subtitle}
-      action={<SeeAllButton label={m.seeAllOf(title)} onClick={onSeeAll} />}
+      onSeeAll={onSeeAll}
+      seeAllAriaLabel={m.seeAllOf(title)}
+      seeAllTone="text"
     >
       {movies.map((movie) => (
         <MovieCard key={movie.id} movie={movie} layout="rail" showRating={topRated} metaYearOnly={topRated} />
@@ -192,51 +163,18 @@ function MovieRow({
   );
 }
 
-/** Continue watching — signed-in viewers only, 1–95% watched, each card resumes playback. */
-function ContinueWatchingRow() {
-  const m = useSection(mediaText);
-  const s = useSection(shellText);
-  const { isAuthenticated } = useAuth();
-  const { data, isLoading } = useContinueWatching(isAuthenticated);
-
-  if (!isAuthenticated) return null;
-  if (isLoading) return <RowSkeleton kind="landscape" />;
-  const entries = data ?? [];
-  if (entries.length === 0) return null;
-
-  return (
-    <Row title={m.continueWatching} seeAllHref="/watch-history" seeAllLabel={m.watchHistory}>
-      {entries.map((entry) => {
-        const pct = Math.round(Math.min(100, Math.max(0, entry.progressPercent)));
-        return (
-          <LandscapeCard
-            key={entry.id}
-            layout="rail"
-            title={entry.movieTitle}
-            href={resumeHref(entry.movieId, entry.progressPercent, entry.lastPositionSeconds)}
-            imageUrl={entry.posterUrl}
-            progress={pct}
-            meta={m.watchedMeta(formatDuration(entry.durationMinutes), pct)}
-            a11yLabel={s.resume(entry.movieTitle, pct)}
-          />
-        );
-      })}
-    </Row>
-  );
-}
-
 /* ═════════════════════════════════ MOVIES ═════════════════════════════════ */
 
 function MoviesHub() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const recommendations = useRecommendedMovies(user?.id);
   const m = useSection(mediaText);
   const catalog = useCatalogFilters("media");
   const {
     filters,
     updateFilters,
     clearAll,
-    density,
-    setDensity,
     activeCount,
     pills,
     movieQuery,
@@ -250,35 +188,31 @@ function MoviesHub() {
   const filtersOpened = useOpenedOnce(filtersOpen);
   const allRef = useRef<HTMLElement>(null);
 
-  // "Top rated" is Home's own row (same key, same GET /movies?sort=rating), so
-  // Home → Media renders it from cache instead of asking twice. The other two
-  // keys are shared with the search page's BrowseSurface, not with Home (the
-  // "home" prefix is historical: the old Home page used to own them).
-  const trending = useQuery({ queryKey: ["home", "most-purchased"], queryFn: () => movieService.getMostPurchased() });
-  const topRated = useHomeMovies("top-rated", { sort: "rating", limit: ROW_LIMIT });
-  const premium = useMovieRow("premium", { accessType: "SUBSCRIPTION", limit: ROW_LIMIT });
+  const trendingFilters = { sort: "mostViewed", yearFrom: new Date().getFullYear() - 1 } as const;
+  const ratedFilters = { sort: "rating", ratingMin: 0.1 } as const;
+  const trending = useMovieRow("trending", { ...trendingFilters, limit: ROW_LIMIT });
+  const popular = useMovieRow("popular", { sort: "mostViewed", limit: ROW_LIMIT });
+  const topRated = useMovieRow("top-rated", { ...ratedFilters, limit: ROW_LIMIT });
+  const newReleases = useMovieRow("releases", { sort: "newest", limit: ROW_LIMIT });
   const free = useMovieRow("free", { accessType: "FREE", limit: ROW_LIMIT });
   const facets = useMovieFacets();
   // Waits for the saved filters/search to be read, so a returning visitor's
   // grid is fetched once, with their filters — not first with the defaults.
   const infinite = useMoviesInfinite(movieQuery, { enabled: hydrated });
-  // "New releases" = the first 12 of the unfiltered grid (see useRowFromGrid).
-  const newFromGrid = useRowFromGrid(infinite, isPlainQuery(movieQuery), hydrated);
-  const newReleasesQuery = useQuery({
-    queryKey: ["home", "new"],
-    queryFn: () => movieService.getNewReleases(ROW_LIMIT),
-    enabled: newFromGrid.needOwnQuery,
-  });
-  const newReleases = {
-    data: newFromGrid.items ?? newReleasesQuery.data,
-    isLoading: !newFromGrid.items && (newFromGrid.waitingOnGrid || newReleasesQuery.isLoading),
+  const recentFromGrid = useRowFromGrid(infinite, isPlainQuery(movieQuery), hydrated);
+  const recentQuery = useMovieRow("recent", { limit: ROW_LIMIT }, recentFromGrid.needOwnQuery);
+  const recentlyAdded = {
+    data: recentFromGrid.items ?? recentQuery.data,
+    isLoading: !recentFromGrid.items && (recentFromGrid.waitingOnGrid || recentQuery.isLoading),
   };
 
   const movies = useMemo(() => infinite.data?.pages.flatMap((p) => p.items) ?? [], [infinite.data]);
   const total = infinite.data?.pages[0]?.total;
   const countReady = total !== undefined && !infinite.isPlaceholderData && !isDebouncing;
 
-  const heroPicks = (topRated.data?.length ? topRated.data : trending.data) ?? [];
+  const personalPicks = recommendations.data?.pages[0]?.items;
+  const personalized = Boolean(personalPicks?.length);
+  const heroPicks = personalized && personalPicks ? personalPicks : (topRated.data?.length ? topRated.data : trending.data) ?? [];
   const heroLoading = heroPicks.length === 0 && (topRated.isLoading || trending.isLoading);
   const pageFailed = topRated.isError && trending.isError && infinite.isError && movies.length === 0;
 
@@ -329,34 +263,42 @@ function MoviesHub() {
       {heroLoading ? (
         <HubSkeleton label={m.loadingMovies} rows={[]} />
       ) : heroPicks.length > 0 ? (
-        <MovieHero movies={heroPicks} />
+        <MovieHero movies={heroPicks} recommendationsHref={personalized ? "/media/movies/recommended" : undefined} />
       ) : (
         <h1 className="px-gutter pt-10 pb-2 text-title text-fg">{m.movies}</h1>
       )}
 
       <RowStack className="mt-2">
-        <ContinueWatchingRow />
         <MovieRow
           title={t.browse.trendingRow}
-          subtitle={m.trendingSub}
           movies={trending.data}
           isLoading={trending.isLoading}
-          onSeeAll={seeAll({ sort: "mostPurchased" })}
+          onSeeAll={seeAll(trendingFilters)}
+        />
+        <MovieRow
+          title={m.popularMovies}
+          movies={popular.data}
+          isLoading={popular.isLoading}
+          onSeeAll={seeAll({ sort: "mostViewed" })}
         />
         <MovieRow
           title={m.newReleases}
-          subtitle={m.newReleasesSub}
           movies={newReleases.data}
           isLoading={newReleases.isLoading}
-          onSeeAll={seeAll({})}
+          onSeeAll={seeAll({ sort: "newest" })}
         />
         <MovieRow
-          title={m.premiumPicks}
-          subtitle={m.premiumPicksSub}
-          movies={premium.data}
-          isLoading={premium.isLoading}
-          onSeeAll={seeAll({ accessType: "SUBSCRIPTION" })}
-          crown
+          title={t.browse.topRatedRow}
+          movies={topRated.data}
+          isLoading={topRated.isLoading}
+          onSeeAll={seeAll(ratedFilters)}
+          topRated
+        />
+        <MovieRow
+          title={m.recentlyAdded}
+          movies={recentlyAdded.data}
+          isLoading={recentlyAdded.isLoading}
+          onSeeAll={seeAll({})}
         />
         <MovieRow
           title={m.freeToWatch}
@@ -364,14 +306,6 @@ function MoviesHub() {
           movies={free.data}
           isLoading={free.isLoading}
           onSeeAll={seeAll({ accessType: "FREE" })}
-        />
-        <MovieRow
-          title={t.browse.topRatedRow}
-          subtitle={m.topRatedSub}
-          movies={topRated.data}
-          isLoading={topRated.isLoading}
-          onSeeAll={seeAll({ sort: "rating" })}
-          topRated
         />
 
         <AllSection
@@ -382,8 +316,6 @@ function MoviesHub() {
           sort={filters.sort}
           sortOptions={movieSortOptions}
           onSortChange={(sort) => updateFilters({ sort: sort as FilterState["sort"] })}
-          density={density}
-          onDensityChange={setDensity}
           activeCount={activeCount}
           onOpenFilters={() => setFiltersOpen(true)}
           genres={quickGenres}
@@ -476,7 +408,9 @@ function SeriesRow({
       title={title}
       subtitle={subtitle}
       seeAllHref={seeAllHref}
-      action={onSeeAll ? <SeeAllButton label={m.seeAllOf(title)} onClick={onSeeAll} /> : undefined}
+      onSeeAll={onSeeAll}
+      seeAllAriaLabel={m.seeAllOf(title)}
+      seeAllTone="text"
     >
       {items.map((series) =>
         wide ? <SeriesWideCard key={series.id} series={series} /> : <SeriesCard key={series.id} series={series} layout="rail" />,
@@ -493,8 +427,6 @@ function SeriesHub() {
     seriesFilters,
     updateSeriesFilters,
     clearAll,
-    density,
-    setDensity,
     activeCount,
     pills,
     seriesQuery,
@@ -662,8 +594,6 @@ function SeriesHub() {
           sort={seriesFilters.sort}
           sortOptions={seriesSortOptions}
           onSortChange={(sort) => updateSeriesFilters({ sort: sort as SeriesSortOption })}
-          density={density}
-          onDensityChange={setDensity}
           activeCount={activeCount}
           onOpenFilters={() => setFiltersOpen(true)}
           genres={quickGenres}

@@ -1,37 +1,32 @@
 "use client";
 
-import { Tag, type TagKind } from "@/components/system";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/context/language-context";
+import { useSection } from "@/lib/i18n/sections/define";
+import { walletText } from "@/lib/i18n/sections/wallet";
+import { CheckIcon, CloseIcon } from "@/components/system/icons";
 
-/** Every money surface shares these five states — one tag, one map. */
-export type LedgerStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED" | "FAILED";
+export type LedgerStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED" | "FAILED" | "REFUNDED";
 
-/**
- * The boards' status tags (Wallet / Transactions): amber = waiting on
- * someone, green = approved, grey = done, red = it didn't go through.
- * Drawn with the shared <Tag> so a status in the wallet is the same object
- * as a status in the ledger or on the Deposit "submitted" screen.
- */
-const KIND: Record<LedgerStatus, TagKind> = {
-  PENDING: "pending",
-  APPROVED: "approved",
-  COMPLETED: "neutral",
-  REJECTED: "rejected",
-  FAILED: "rejected",
+const TONE: Record<LedgerStatus, string> = {
+  PENDING: "text-pending",
+  APPROVED: "text-money",
+  COMPLETED: "text-fg-faint",
+  REJECTED: "text-danger",
+  FAILED: "text-danger",
+  REFUNDED: "text-danger",
 };
 
-export function StatusChip({ status, className }: { status: LedgerStatus; className?: string }) {
+export function WalletStatus({ status }: { status: LedgerStatus }) {
   const { t } = useLanguage();
-  const label: Record<LedgerStatus, string> = {
-    PENDING: t.status.pending,
-    APPROVED: t.status.approved,
-    REJECTED: t.status.rejected,
-    COMPLETED: t.status.completed,
-    FAILED: t.status.failed,
-  };
+  const w = useSection(walletText);
+  const label = status === "REFUNDED" ? w.refunded : t.status[status.toLowerCase() as Lowercase<Exclude<LedgerStatus, "REFUNDED">>];
   return (
-    <Tag kind={KIND[status]} className={className}>
-      {label[status]}
-    </Tag>
+    <span className={cn("inline-flex items-center gap-1 text-xs font-bold leading-4", TONE[status])}>
+      {status === "PENDING" && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />}
+      {status === "APPROVED" && <CheckIcon size={12} aria-hidden />}
+      {(status === "FAILED" || status === "REJECTED" || status === "REFUNDED") && <CloseIcon size={12} aria-hidden />}
+      {label}
+    </span>
   );
 }

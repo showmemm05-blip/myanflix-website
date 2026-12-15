@@ -11,6 +11,9 @@ import { defineSection } from "./define";
  */
 export const homeText = defineSection({
   en: {
+    view: "View",
+    ads: "Advertisements",
+    ad: (n: number) => `Ads ${n}`,
     /* ── Home: movies, series and books (owner, 2026-10-08) ─────────── */
     /** The hero region's accessible name. */
     featuredTitles: "Featured titles",
@@ -106,7 +109,6 @@ export const homeText = defineSection({
     booksPitch: "Novels and stories, chapter by chapter, in a reader that keeps your place.",
     openShelf: "Open the shelf",
 
-    comingSoonSub: "What the team is preparing",
     games: "Games",
     gamesLine: "A new corner of MyanFlix is on the way.",
     /** A coming-soon card, read as one sentence (`date` may be empty). */
@@ -165,6 +167,9 @@ export const homeText = defineSection({
     watchCard: (name: string, line: string, cta: string) => `${name}, ${line}, ${cta}`,
   },
   mm: {
+    view: "ကြည့်မည်",
+    ads: "ကြော်ငြာများ",
+    ad: (n: number) => `ကြော်ငြာ ${n}`,
     featuredTitles: "အထူးရွေးချယ်ထားသော ဇာတ်ကားများ",
     featuredKicker: "အထူးရွေးချယ်ထားသည်",
     newSeries: "ဇာတ်လမ်းတွဲအသစ်များ",
@@ -238,7 +243,6 @@ export const homeText = defineSection({
     booksPitch: "ဝတ္ထုနှင့် ပုံပြင်များကို အခန်းလိုက် ဖတ်ရှုပါ — ဖတ်ထားသည့်နေရာကို မှတ်ထားပေးသည်။",
     openShelf: "စာအုပ်စင်ကို ဖွင့်ရန်",
 
-    comingSoonSub: "အဖွဲ့က ပြင်ဆင်နေသည်များ",
     games: "ဂိမ်းများ",
     gamesLine: "MyanFlix ၏ ကဏ္ဍသစ်တစ်ခု မကြာမီ ရောက်လာပါမည်။",
     soonCard: (title: string, date: string | null) => (date ? `${title}၊ ${date}` : `${title}၊ မကြာမီ လာမည်`),

@@ -1,0 +1,116 @@
+.paper {
+  --thai-paper: #fffdf8;
+  --thai-cream: #fbf7ec;
+  --thai-line: #e5ddcb;
+  --thai-field: #958a73;
+  --thai-ink: #1f1b16;
+  --thai-muted: #57503f;
+  --thai-seal: #a3271f;
+  --thai-indigo: #283c70;
+  --thai-tint: #eceff8;
+  --mq-fg: var(--thai-ink);
+  --mq-fg-body: var(--thai-muted);
+  --mq-fg-muted: var(--thai-muted);
+  --mq-fg-faint: var(--thai-muted);
+  --mq-hairline: var(--thai-line);
+  --mq-hairline-strong: #c9bea4;
+  --mq-popover: var(--thai-paper);
+  --mq-overlay: #1f1b166b;
+  --mq-tonal-faint: var(--thai-cream);
+  --mq-tonal-soft: var(--thai-line);
+  --mq-tonal-hover: #d8cfbb;
+  --mq-link: var(--thai-indigo);
+  color: var(--thai-ink);
+  background: var(--thai-paper);
+}
+
+.paper[role="dialog"] > div:first-of-type > button { color: var(--thai-muted); }
+
+.card {
+  border: 1px solid var(--thai-line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px #3c2d140d, 0 4px 12px #3c2d1412;
+}
+
+.ticket {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 1800 / 940;
+  border: 1px solid var(--thai-line);
+  border-radius: 2px;
+  box-shadow: 0 3px 8px #3c2d1414;
+  background: #fffefa;
+  color: #18181c;
+}
+
+.number {
+  position: absolute;
+  inset: 6.17% auto auto 50.89%;
+  width: 37.78%;
+  height: 12%;
+  font: 700 7.6cqw/1 "Courier New", monospace;
+}
+
+.ticket:focus-within .number {
+  outline: 2px solid var(--thai-indigo);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.picture {
+  position: absolute;
+  inset: 27.23% auto auto 3.56%;
+  width: 35.56%;
+  height: 51.91%;
+  overflow: hidden;
+}
+
+.date {
+  position: absolute;
+  top: 30%;
+  left: 50.89%;
+  width: 37.78%;
+  font-size: 2.1cqw;
+  color: #2766c2;
+  text-align: center;
+}
+
+.drawNo, .price, .ticketId {
+  position: absolute;
+  text-align: center;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.drawNo { top: 45%; left: 51.33%; width: 9.44%; font-size: 3.3cqw; color: #cf2a5e; }
+.price { top: 81%; left: 3.22%; width: 17.11%; font-size: 4.4cqw; color: #e0241d; }
+.ticketId { top: 45%; right: 11.67%; font-size: 2.55cqw; color: #9c4313; }
+
+.primary {
+  background: var(--thai-seal);
+  color: #fff;
+}
+
+.primary:enabled:hover { background: #8a1f19; }
+
+.secondary {
+  border: 1px solid var(--thai-line);
+  background: var(--thai-tint);
+  color: var(--thai-indigo);
+}
+
+.secondary:enabled:hover { background: #dce2f1; }
+
+.buyBar {
+  position: sticky;
+  z-index: 10;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  align-self: end;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px #3c2d140f, 0 10px 28px #3c2d141f;
+}
+
+@media (width >= 45rem) {
+  .buyBar { bottom: 24px; }
+}

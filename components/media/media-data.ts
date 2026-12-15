@@ -15,14 +15,21 @@ import type { SeriesQuery } from "@/types/series";
  * new is asked of the API.
  */
 
-/** "NEW" = added in the last 14 days (the mobile app's rule). */
+/** Series and books use the app's two-week "new" window. */
 const NEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const NEW_MOVIE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function isRecent(iso: string | null | undefined): boolean {
   if (!iso) return false;
   const added = Date.parse(iso);
   if (!Number.isFinite(added)) return false;
-  return Date.now() - added <= NEW_WINDOW_MS;
+  const age = Date.now() - added;
+  return age >= 0 && age <= NEW_WINDOW_MS;
+}
+
+export function isNewMovie(iso: string | null | undefined): boolean {
+  const age = Date.now() - Date.parse(iso ?? "");
+  return age >= 0 && age < NEW_MOVIE_WINDOW_MS;
 }
 
 /** One hub row of movies — a plain catalogue read, cached under its own key. */
@@ -68,17 +75,18 @@ export function useCatalogCategories(enabled: boolean) {
 
 export type MediaKind = "movies" | "series";
 
-/** Where the genre / category view lives. */
+/** Deep links to a selection from the sheet or the Browse page. */
 export function genreViewHref(
   kind: MediaKind,
-  pick: { genre: string } | { categoryId: string; name: string },
+  pick: { genre?: string; categoryId?: string; name?: string; movieType?: string; language?: string; fromBrowse?: boolean },
 ): string {
   const params = new URLSearchParams({ type: kind });
-  if ("genre" in pick) params.set("genre", pick.genre);
-  else {
-    params.set("category", pick.categoryId);
-    params.set("name", pick.name);
-  }
+  if (pick.genre) params.set("genre", pick.genre);
+  if (pick.categoryId) params.set("category", pick.categoryId);
+  if (pick.name) params.set("name", pick.name);
+  if (pick.movieType) params.set("movieType", pick.movieType);
+  if (pick.language) params.set("language", pick.language);
+  if (pick.fromBrowse) params.set("from", "browse");
   return `/media/genre?${params.toString()}`;
 }
 
@@ -89,7 +97,7 @@ export function hubHref(kind: MediaKind): string {
 
 /* ─────────────────────────── The Categories pop-up ─────────────────────────── */
 
-/** The three lists the Categories pop-up can show (its Movies · Series · Books switch). */
+/** The kind of catalogue behind the Categories sheet. */
 export type CategoryKind = MediaKind | "books";
 
 /**

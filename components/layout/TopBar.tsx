@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Brand } from "@/components/shared/Brand";
-import { AccountMenu } from "@/components/navbar/AccountMenu";
-import { BalancePill, NotificationsBell, SearchButton } from "@/components/navbar/TopBarActions";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { initialsOf } from "@/components/cards/PersonDisc";
+import { NotificationsBell, SearchButton } from "@/components/navbar/TopBarActions";
 import { LanguageSwitch } from "@/components/system/LanguageSwitch";
-import { activeShellTab, SHELL_TAB_HREF, type ShellTab } from "@/components/system/nav";
+import { activeShellTab, hasPhoneScreenHeader, SHELL_TAB_HREF, type ShellTab } from "@/components/system/nav";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -16,10 +17,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * THE MARQUEE TOP BAR's header row (SHELL.md §2–3): 72px (60px on phones).
- * Wordmark · Home Media Wallet (the active tab is the crimson pill, desktop
- * only — phones get the dock) · search · bell · green balance pill · avatar
- * menu, which is the way to Profile. Signed out, the bell, balance and avatar
- * become one white "Sign in" button.
+ * Desktop keeps the four destinations in the header. Search belongs to
+ * Media, and the bell and avatar open Notifications and Profile.
  *
  * The transparent/glass material lives on the sticky wrapper in AppShell.
  */
@@ -29,16 +28,22 @@ export function TopBarHeader() {
   const { t } = useLanguage();
   const s = useSection(shellText);
   const active = activeShellTab(pathname);
+  const phoneHeading = active === "media" ? t.nav.media : active === "lottery" ? s.lottery : null;
 
   const tabs: Array<{ key: ShellTab; label: string }> = [
     { key: "home", label: t.nav.home },
     { key: "media", label: t.nav.media },
+    { key: "lottery", label: s.lottery },
     { key: "wallet", label: t.nav.wallet },
   ];
 
   return (
-    <header className="flex h-[72px] items-center gap-[clamp(16px,2.5vw,40px)] px-gutter max-desk:h-[60px] max-desk:pr-2">
-      <Brand />
+    <header className={cn(
+      "app-top-bar mx-auto flex h-[72px] w-full max-w-[1512px] items-center gap-[clamp(16px,2.5vw,40px)] px-gutter",
+      hasPhoneScreenHeader(pathname) && "max-desk:hidden!",
+    )}>
+      <Brand className={phoneHeading ? "max-desk:hidden" : undefined} />
+      {phoneHeading && <span className="app-top-heading desk:hidden">{phoneHeading}</span>}
 
       <nav aria-label={s.mainNav} className="flex items-center gap-1 max-desk:hidden">
         {tabs.map((tab) => {
@@ -61,13 +66,17 @@ export function TopBarHeader() {
         })}
       </nav>
 
-      <div className="ml-auto flex items-center gap-1.5">
-        <SearchButton />
+      <div className="ml-auto flex items-center gap-1.5 max-desk:gap-2">
+        {active === "media" && <SearchButton />}
         {user ? (
           <>
             <NotificationsBell />
-            <BalancePill />
-            <AccountMenu />
+            <Link href="/profile" aria-label={s.account} className="app-top-control flex size-11 shrink-0 items-center justify-center rounded-full bg-tonal-faint">
+              <Avatar className="size-8 bg-avatar text-xs font-extrabold text-avatar-ink">
+                {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
+                <AvatarFallback className="bg-transparent text-inherit">{initialsOf(user.name)}</AvatarFallback>
+              </Avatar>
+            </Link>
           </>
         ) : (
           <Link
@@ -87,9 +96,14 @@ export function TopBarHeader() {
  * and a quiet language switch. No nav, no dock.
  */
 export function AuthTopBarHeader() {
+  const pathname = usePathname();
+  const centeredBrand = pathname === "/login";
   return (
-    <header className="flex h-[72px] items-center justify-between gap-4 px-gutter max-desk:h-[60px]">
-      <Brand />
+    <header className={cn(
+      "flex h-[72px] items-center justify-between gap-4 px-gutter max-desk:h-[60px]",
+      centeredBrand && "max-desk:justify-end",
+    )}>
+      <Brand className={centeredBrand ? "max-desk:hidden" : undefined} />
       <LanguageSwitch />
     </header>
   );

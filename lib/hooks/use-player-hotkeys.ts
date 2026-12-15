@@ -12,7 +12,6 @@ export interface PlayerHotkeyHandlers {
   onVolumeBy: (delta: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
-  onToggleTheater: () => void;
   onNextEpisode?: () => void;
 }
 
@@ -102,10 +101,6 @@ export function usePlayerHotkeys(enabled: boolean, handlers: PlayerHotkeyHandler
         case "f":
           event.preventDefault();
           h.onToggleFullscreen();
-          break;
-        case "t":
-          event.preventDefault();
-          h.onToggleTheater();
           break;
         case "n":
           if (!h.onNextEpisode) break;

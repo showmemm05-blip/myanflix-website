@@ -2,12 +2,10 @@
 
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { Slider } from "@/components/ui/slider";
 import { ScrubBar } from "@/components/player/ScrubBar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { SubtitleSize, SubtitleStyleSettings } from "@/components/player/SubtitleOverlay";
 import {
-  DownloadIcon,
   EpisodesIcon,
   ExitFullscreenIcon,
   ForwardIcon,
@@ -20,7 +18,6 @@ import {
   ReplayIcon,
   SelectedTick,
   SubtitlesIcon,
-  TheaterIcon,
   VolumeIcon,
   VolumeLowIcon,
 } from "@/components/player/player-icons";
@@ -53,14 +50,6 @@ export interface SubtitleTrackOption {
 }
 
 const SKIP_SECONDS = 10;
-
-export interface PrefetchStatusDisplay {
-  downloadingCount: number;
-  downloadedCount: number;
-  queuedCount: number;
-  cachedRangeStart: number | null;
-  cachedRangeEnd: number | null;
-}
 
 /**
  * Every round control on the video shares one 44px hit size and the board's
@@ -278,7 +267,7 @@ export function SpeedQualityMenu({
 }
 
 /** "MY" / "EN" for the crimson tag on the subtitles button. Decorative only. */
-function trackCode(label: string): string {
+export function subtitleCode(label: string): string {
   if (/burm|myan|^my\b|မြန်မာ/i.test(label)) return "MY";
   if (/^en|engl/i.test(label)) return "EN";
   return label.trim().slice(0, 2).toUpperCase();
@@ -297,15 +286,11 @@ interface PlayerControlsProps {
   bufferedRanges: [number, number][];
   /** Seconds of the ad breaks still to come, ticked on the scrub bar (a stable array). */
   breakMarkers?: readonly number[];
-  prefetchStatus: PrefetchStatusDisplay | null;
   volume: number; // 0-100
-  onVolumeChange: (value: number) => void;
   isMuted: boolean;
   onToggleMute: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
-  isTheater: boolean;
-  onToggleTheater: () => void;
   /**
    * The subtitle renditions the manifest actually carries. An empty list drops
    * the subtitle section from the pop-up — a menu whose only entry is "Off" is a
@@ -336,10 +321,8 @@ interface PlayerControlsProps {
 
 /**
  * The bottom of the HUD (Player.dc.html): the crimson scrub bar, then one row —
- * play, ±10, next episode, mute + white volume slider and the clock on the
- * left; the cache chip, Subtitles & audio, Episodes, Theater and Fullscreen on
- * the right. Under 720px the extras step aside (volume is the phone's own
- * buttons; skip lives on the centre transport; next episode in the panel).
+ * play, skip, next episode, mute and the clock on the left, with
+ * Subtitles, Episodes and Fullscreen on the right.
  */
 export function PlayerControls({
   isPlaying,
@@ -351,15 +334,11 @@ export function PlayerControls({
   onScrubbingChange,
   bufferedRanges,
   breakMarkers,
-  prefetchStatus,
   volume,
-  onVolumeChange,
   isMuted,
   onToggleMute,
   isFullscreen,
   onToggleFullscreen,
-  isTheater,
-  onToggleTheater,
   subtitleTracks,
   subtitleStyle,
   onSubtitleStyleChange,
@@ -372,7 +351,6 @@ export function PlayerControls({
   onMenuOpenChange,
 }: PlayerControlsProps) {
   const { t } = useLanguage();
-  const p = useSection(playText);
   const labels = t.player.controls;
   const VolumeGlyph = isMuted || volume === 0 ? MutedIcon : volume < 50 ? VolumeLowIcon : VolumeIcon;
 
@@ -389,14 +367,6 @@ export function PlayerControls({
   }, [menuOpen, onMenuOpenChange]);
 
   const activeTrack = subtitleTracks.find((track) => track.id === subtitleTrack);
-
-  const prefetchLabel = !prefetchStatus
-    ? null
-    : prefetchStatus.downloadingCount > 0
-      ? p.caching(prefetchStatus.downloadingCount)
-      : prefetchStatus.cachedRangeStart !== null && prefetchStatus.cachedRangeEnd !== null
-        ? p.cacheReady(formatTimecode(prefetchStatus.cachedRangeStart), formatTimecode(prefetchStatus.cachedRangeEnd))
-        : null;
 
   return (
     <div className={cn("pb-[max(12px,env(safe-area-inset-bottom))]", styles.fade)}>
@@ -442,14 +412,6 @@ export function PlayerControls({
           <ControlButton label={isMuted ? labels.unmute : labels.mute} onClick={onToggleMute}>
             <VolumeGlyph />
           </ControlButton>
-          <Slider
-            value={[isMuted ? 0 : volume]}
-            max={100}
-            step={1}
-            aria-label={labels.volume}
-            onValueChange={(v) => onVolumeChange(Array.isArray(v) ? v[0] : v)}
-            className="w-[88px] [&_[data-slot=slider-range]]:bg-play [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-track]]:bg-white/30"
-          />
         </div>
 
         <span className="ml-3 shrink-0 text-sm leading-5 font-bold whitespace-nowrap text-fg tabular-nums">
@@ -458,19 +420,6 @@ export function PlayerControls({
         </span>
 
         <div className="ml-auto flex items-center gap-0.5">
-          {prefetchLabel && (
-            <span
-              className="mr-1.5 inline-flex h-7 items-center gap-1.5 rounded-full bg-tonal-faint px-2.5 text-[12px] font-bold whitespace-nowrap text-fg-muted tabular-nums max-desk:hidden"
-              title={labels.cacheHint}
-            >
-              <DownloadIcon
-                size={14}
-                className={cn(prefetchStatus!.downloadingCount > 0 && "animate-pulse text-link")}
-              />
-              {prefetchLabel}
-            </span>
-          )}
-
           {/* Subtitles pop-up, shown only when the manifest declares subtitle
               tracks: an empty menu would be a promise it can't keep. The
               audio-language group was removed on 2026-10-07: the transcoder
@@ -494,7 +443,7 @@ export function PlayerControls({
                   aria-hidden
                   className="h-[18px] rounded-[4px] bg-crimson px-[5px] text-[11px] leading-[18px] font-extrabold text-fg"
                 >
-                  {trackCode(activeTrack.label)}
+                  {subtitleCode(activeTrack.label)}
                 </span>
               )}
             </DropdownMenuTrigger>
@@ -579,20 +528,6 @@ export function PlayerControls({
               <EpisodesIcon size={20} />
               <span className="text-sm font-bold max-desk:hidden">{t.player.episodes.title}</span>
             </button>
-          )}
-
-          {/* Theater changes the page layout; pointless once the video already
-              owns the whole screen, so it steps aside in fullscreen. */}
-          {!isFullscreen && (
-            <ControlButton
-              label={isTheater ? labels.exitTheaterMode : labels.theaterMode}
-              onClick={onToggleTheater}
-              active={isTheater}
-              pressed={isTheater}
-              className="max-desk:hidden"
-            >
-              <TheaterIcon />
-            </ControlButton>
           )}
 
           <ControlButton

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { CatalogHubRoute } from "@/components/media/CatalogHub";
+import { MediaLanding } from "@/components/media/MediaLanding";
 import { HubSkeleton } from "@/components/media/CatalogParts";
 
 /**
@@ -13,7 +13,7 @@ import { HubSkeleton } from "@/components/media/CatalogParts";
 export default function MediaPage() {
   return (
     <Suspense fallback={<HubSkeleton rows={["poster", "poster"]} />}>
-      <CatalogHubRoute />
+      <MediaLanding />
     </Suspense>
   );
 }

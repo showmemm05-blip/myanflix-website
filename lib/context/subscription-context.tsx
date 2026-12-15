@@ -26,7 +26,7 @@ interface SubscriptionContextValue {
   planName: string | null;
   durationDays: number | null;
   isLoading: boolean;
-  subscribe: (planId: string) => Promise<void>;
+  subscribe: (planId: string) => Promise<{ balanceAfter: number }>;
   refresh: () => Promise<void>;
 }
 
@@ -83,38 +83,38 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
   const subscribe = useCallback(
     async (planId: string) => {
+      let plan: SubscriptionPlan | undefined;
+      let receipt: { balanceAfter: number };
       try {
-        // The Subscribe dialog has already loaded the plans; read them from
-        // its cache, and only ask the server when they are not there.
         const plans =
           queryClient.getQueryData<SubscriptionPlan[]>(["subscription-plans"]) ??
           (await subscriptionService.getPlans());
-        const plan = plans.find((p: SubscriptionPlan) => p.id === planId);
-        await subscriptionService.subscribe(planId);
-        await loadStatus();
-        // The subscribe endpoint debits the wallet but doesn't emit a
-        // wallet.balanceUpdated socket event (unlike deposit approval) —
-        // invalidate the query directly so the navbar pill and any open
-        // wallet-balance UI reflect the debit immediately.
-        queryClient.invalidateQueries({ queryKey: ["wallet-summary"] });
-        // A completed subscription purchase is the one moment the level's
-        // qualifying total (lifetime subscription spend) moves — deposits no
-        const w = pickSection(walletText, language);
-        toast.success(w.subscribedTitle, {
-          description: plan ? w.subscribedToPlan(plan.name) : w.premiumActive,
-        });
-        notificationService.push({
-          type: "SUBSCRIPTION",
-          title: w.subscribedTitle,
-          message: plan ? w.subscribedToPlan(plan.name) : w.premiumActive,
-        });
-        await refreshProfile();
+        plan = plans.find((p) => p.id === planId);
+        receipt = await subscriptionService.subscribe(planId, user?.id);
       } catch (err) {
         toast.error(err instanceof ApiError ? err.message : pickSection(walletText, language).subscriptionFailed);
         throw err;
       }
+
+      // A confirmed purchase stays successful if a subsequent local write
+      // or profile refresh fails. Retrying the purchase would renew twice.
+      const w = pickSection(walletText, language);
+      toast.success(w.subscribedTitle, {
+        description: plan ? w.subscribedToPlan(plan.name) : w.premiumActive,
+      });
+      await Promise.allSettled([
+        loadStatus(),
+        refreshProfile(),
+        queryClient.invalidateQueries({ queryKey: ["wallet-summary"] }),
+        Promise.resolve().then(() => notificationService.push({
+          type: "SUBSCRIPTION",
+          title: w.subscribedTitle,
+          message: plan ? w.subscribedToPlan(plan.name) : w.premiumActive,
+        })),
+      ]);
+      return receipt;
     },
-    [language, loadStatus, refreshProfile, queryClient],
+    [language, loadStatus, refreshProfile, queryClient, user?.id],
   );
 
   const value = useMemo(

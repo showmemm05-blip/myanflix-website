@@ -38,6 +38,17 @@ export function useMoviesInfinite(
   });
 }
 
+/** The same personal ordering the app uses, scoped to the signed-in viewer. */
+export function useRecommendedMovies(userId: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ["movies", "recommendations", userId],
+    queryFn: ({ pageParam, signal }) => movieService.getRecommendations(pageParam, 24, { signal }),
+    enabled: Boolean(userId),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => lastPage.page * lastPage.limit < lastPage.total ? lastPage.page + 1 : undefined,
+  });
+}
+
 /** The filter sheet's option lists — DB-derived, so empty facets can honestly hide their control. */
 export function useMovieFacets({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({

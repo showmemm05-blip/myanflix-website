@@ -6,5 +6,5 @@ import { AppShell } from "@/components/layout/AppShell";
  * bar, dock or footer around it — the player brings its own back button.
  */
 export default function PlayerLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell showFooter={false}>{children}</AppShell>;
+  return <AppShell>{children}</AppShell>;
 }

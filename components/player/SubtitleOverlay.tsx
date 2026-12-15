@@ -68,12 +68,14 @@ export function SubtitleOverlay({
   lines,
   style,
   liftForControls,
+  compact = false,
 }: {
   /** The active cues' text, tags stripped; one entry per simultaneous cue. */
   lines: string[];
   style: SubtitleStyleSettings;
   /** True while the control bar is showing — the caption steps up out of its way. */
   liftForControls: boolean;
+  compact?: boolean;
 }) {
   // One row per caption line (a cue's own line breaks included). Each row gets
   // its own backing plate as a BLOCK, not one inline span wrapping every line:
@@ -93,7 +95,7 @@ export function SubtitleOverlay({
       )}
       // Clears the scrub bar and control row while they show (Player.dc.html: 136px
       // over a full window), and sits low on the picture once they fade.
-      style={{ bottom: liftForControls ? "clamp(96px, 18%, 136px)" : "clamp(16px, 6%, 48px)" }}
+      style={{ bottom: compact ? (liftForControls ? 43 : 10) : liftForControls ? "clamp(96px, 18%, 136px)" : "clamp(16px, 6%, 48px)" }}
     >
       <div
         className={cn(

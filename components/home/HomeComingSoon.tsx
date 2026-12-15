@@ -40,14 +40,17 @@ const LINK_OVERLAY =
  * COMING SOON (HomeWeb.dc.html §11): the admin's live COMING_SOON promos —
  * picture (upload, the linked title's art, or the preset scene), the date
  * chip only when the admin typed a date, title and line — plus the Games
- * teaser card while it is switched on in the Home settings ("Coming soon",
- * or the admin's date text). No invented dates, no "Notify me" (there is
- * nothing to notify yet). The whole strip hides when it has nothing.
+ * teaser card while it is switched on in the Home settings. Its date chip
+ * appears when the admin adds date text. The strip hides when it is empty.
  *
  * A card opens what its button points at: a title's page, a web address
  * (new tab), the Premium band (Subscribe) or Add money; NONE is not a link.
  */
-export function HomeComingSoon({ promos, settings }: { promos: ShowcasePromo[]; settings: ShowcaseSettings }) {
+export function HomeComingSoon({ promos, settings, onSubscribe }: {
+  promos: ShowcasePromo[];
+  settings: ShowcaseSettings;
+  onSubscribe?: () => void;
+}) {
   const { language } = useLanguage();
   const h = useSection(homeText);
   const m = useSection(mediaText);
@@ -58,12 +61,8 @@ export function HomeComingSoon({ promos, settings }: { promos: ShowcasePromo[]; 
   if (live.length === 0 && !showGames) return null;
 
   return (
-    <section aria-labelledby="home-soon-title" className="px-gutter">
-      <h2 id="home-soon-title" className="text-section-title text-fg">
-        {m.comingSoonTag}
-      </h2>
-      <p className="mt-0.5 text-sm leading-5 text-fg-faint">{h.comingSoonSub}</p>
-      <ul className="m-0 mt-5 grid list-none grid-cols-2 gap-4 p-0 desk:grid-cols-4">
+    <section aria-label={m.comingSoonTag} className="px-gutter">
+      <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 desk:grid-cols-4">
         {live.map((promo) => {
           const text = promoText(promo, language);
           const action = promoAction(promo);
@@ -78,7 +77,9 @@ export function HomeComingSoon({ promos, settings }: { promos: ShowcasePromo[]; 
             const href = action.needsSignIn && !isAuthenticated ? loginHref(action.href) : action.href;
             overlay = <Link href={href} aria-label={label} className={LINK_OVERLAY} />;
           } else if (action?.kind === "subscribe") {
-            overlay = <a href={`#${PLANS_ANCHOR}`} aria-label={label} className={LINK_OVERLAY} />;
+            overlay = onSubscribe && isAuthenticated
+              ? <button type="button" onClick={onSubscribe} aria-label={label} className={`${LINK_OVERLAY} cursor-pointer`} />
+              : <Link href={isAuthenticated ? `#${PLANS_ANCHOR}` : "/login"} aria-label={label} className={LINK_OVERLAY} />;
           }
           return (
             <li key={promo.id} className={CARD}>
@@ -141,9 +142,11 @@ export function HomeComingSoon({ promos, settings }: { promos: ShowcasePromo[]; 
                 <circle cx="166" cy="72" r="3.5" fill="#FF4D55" />
                 <circle cx="176" cy="82" r="3.5" fill="#4DB3FF" />
               </svg>
-              <span className="absolute top-3 left-3 inline-flex h-[26px] max-w-[calc(100%-24px)] items-center rounded-full bg-crimson/18 px-2.5 text-xs leading-4 font-extrabold text-link tabular-nums">
-                <span className="truncate">{settings.gamesTeaserDateText ?? m.comingSoonTag}</span>
-              </span>
+              {settings.gamesTeaserDateText && (
+                <span className="absolute top-3 left-3 inline-flex h-[26px] max-w-[calc(100%-24px)] items-center rounded-full bg-crimson/18 px-2.5 text-xs leading-4 font-extrabold text-link tabular-nums">
+                  <span className="truncate">{settings.gamesTeaserDateText}</span>
+                </span>
+              )}
             </span>
             <span className="flex flex-col gap-1 px-3.5 pt-3 pb-3.5">
               <span className="text-base leading-[22px] font-extrabold text-fg">{h.games}</span>

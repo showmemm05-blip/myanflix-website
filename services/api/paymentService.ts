@@ -1,4 +1,5 @@
-import { apiClient } from "./apiClient";
+import { withWalletIntent } from "./walletIntent";
+import { apiClient, type RequestSignalOptions } from "./apiClient";
 import { profileService } from "./profileService";
 import type { PaginatedResponse, PaginationParams } from "@/types/api";
 import type {
@@ -56,8 +57,9 @@ export const paymentService = {
     };
   },
 
-  async getTransactions(pagination: PaginationParams = {}): Promise<PaginatedResponse<Transaction>> {
+  async getTransactions(pagination: PaginationParams = {}, options: RequestSignalOptions = {}): Promise<PaginatedResponse<Transaction>> {
     const res = await apiClient.get<PaginatedResponse<BackendTransaction>>("/wallet/transactions", {
+      ...options,
       params: pagination,
     });
     return { ...res, items: res.items.map(mapTransaction) };
@@ -84,8 +86,11 @@ export const paymentService = {
     });
   },
 
-  async getMyDeposits(query: PaginationParams & { status?: DepositStatus } = {}): Promise<PaginatedResponse<Deposit>> {
-    return apiClient.get<PaginatedResponse<Deposit>>("/deposits/me", { params: query });
+  async getMyDeposits(
+    query: PaginationParams & { status?: DepositStatus; dateFrom?: string } = {},
+    options: RequestSignalOptions = {},
+  ): Promise<PaginatedResponse<Deposit>> {
+    return apiClient.get<PaginatedResponse<Deposit>>("/deposits/me", { ...options, params: query });
   },
 
   /**
@@ -98,7 +103,7 @@ export const paymentService = {
    * money moves. A missing/wrong/locked code comes back as an ApiError with
    * a WITHDRAWAL_CODE_* `code` (see lib/withdrawal-code.ts).
    */
-  requestWithdrawal(input: {
+  requestWithdrawal(requestUserId: string | undefined, input: {
     amount: number;
     accountType: string;
     accountName: string;
@@ -106,22 +111,25 @@ export const paymentService = {
     /** Only sent for bank-transfer account types; omitted entirely otherwise. */
     bankName?: string;
     withdrawalCode: string;
-  }): Promise<Withdrawal> {
+  }): Promise<Withdrawal & { balanceAfter: number }> {
     const { amount, accountType, accountName, accountNumber, bankName, withdrawalCode } = input;
-    return apiClient.post<Withdrawal>("/withdrawals", {
+    return withWalletIntent(requestUserId, "withdrawal", (idempotencyKey) => apiClient.post<Withdrawal & { balanceAfter: number }>("/withdrawals", {
+      idempotencyKey,
+      requestUserId,
       amount,
       accountType,
       accountName,
       accountNumber,
       ...(bankName ? { bankName } : {}),
       withdrawalCode,
-    });
+    }));
   },
 
   async getMyWithdrawals(
-    query: PaginationParams & { status?: WithdrawalStatus } = {},
+    query: PaginationParams & { status?: WithdrawalStatus; dateFrom?: string } = {},
+    options: RequestSignalOptions = {},
   ): Promise<PaginatedResponse<Withdrawal>> {
-    return apiClient.get<PaginatedResponse<Withdrawal>>("/withdrawals/me", { params: query });
+    return apiClient.get<PaginatedResponse<Withdrawal>>("/withdrawals/me", { ...options, params: query });
   },
 
   getSettings(): Promise<FinanceSettings> {

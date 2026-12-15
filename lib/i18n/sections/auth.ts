@@ -21,6 +21,7 @@ export const authText = defineSection({
     stepCurrent: (label: string) => `${label}, current step`,
 
     // Phone step.
+    signInPhoneHint: "Sign in with your phone number.",
     phonePlaceholder: "9xx xxx xxxx",
     phoneHelp: "Myanmar number, country code +95. Typing it as 09… works too.",
     signInFootnote:
@@ -29,11 +30,15 @@ export const authText = defineSection({
     checkingNumber: "Checking your number",
 
     // Password step (existing number).
+    passwordTitle: "Enter your password",
     passwordSubtitle: "Enter the password for this number.",
     passwordFootnote: "Next you choose how to get a 6-digit code. Entering it finishes signing in.",
     checkingPassword: "Checking your password",
 
     // Create-password step (new number).
+    signUpTitle: "Sign up to continue",
+    signUpAction: "Sign up",
+    signUpPasswordNote: "Use at least 8 characters. You'll need this password next time you sign in.",
     createSubtitle: "This number isn't registered yet. Choose a password to continue.",
     createFootnote:
       "Your account is created when you enter the 6-digit code on the next step. You'll need this password next time you sign in.",
@@ -54,6 +59,7 @@ export const authText = defineSection({
     passwordAccepted: "Password accepted. The code is the last step.",
     passwordChosen: "Password chosen. Entering the code creates your account.",
     codeTitle: "Enter the code",
+    verifyAction: "Verify",
     smsSampleLabel: "Your text will look like this",
     smsSample: "MyanFlix: 482 913",
     codeLabel: "6-digit code",
@@ -62,6 +68,7 @@ export const authText = defineSection({
 
     // Forgot password.
     resetCodeTitle: "Choose a new password",
+    backToSignIn: "Back to sign in",
     resetCodeHint: (phone: string) =>
       `A 6-digit code was requested for ${phone}. Enter it with your new password.`,
     savingPassword: "Saving new password",
@@ -108,6 +115,7 @@ export const authText = defineSection({
     stepDone: (label: string) => `${label}၊ ပြီးပါပြီ`,
     stepCurrent: (label: string) => `${label}၊ လက်ရှိအဆင့်`,
 
+    signInPhoneHint: "ဖုန်းနံပါတ်နဲ့ အကောင့်ဝင်ပါ။",
     phonePlaceholder: "9xx xxx xxxx",
     phoneHelp: "မြန်မာဖုန်းနံပါတ်၊ နိုင်ငံကုဒ် +95။ 09… ဖြင့် ရိုက်ထည့်လည်း ရပါသည်။",
     signInFootnote:
@@ -115,12 +123,16 @@ export const authText = defineSection({
     signUpFootnote: "အကောင့် ရှိပြီးသားလား? နံပါတ်တူကိုပင် ထည့်ပါ၊ စကားဝှက်ကို မေးပါမည်။",
     checkingNumber: "သင့်နံပါတ်ကို စစ်ဆေးနေသည်",
 
+    passwordTitle: "စကားဝှက် ထည့်ပါ",
     passwordSubtitle: "ဤနံပါတ်၏ စကားဝှက်ကို ထည့်ပါ။",
     passwordFootnote:
       "နောက်တစ်ဆင့်တွင် ဂဏန်း ၆ လုံးကုဒ်ကို မည်သို့ ရယူမည်ကို ရွေးချယ်ပါမည်။ ထိုကုဒ်ကို ထည့်လိုက်သည်နှင့် ဝင်ရောက်ခြင်း ပြီးဆုံးပါမည်။",
     checkingPassword: "သင့်စကားဝှက်ကို စစ်ဆေးနေသည်",
 
-    createSubtitle: "ဤနံပါတ်ဖြင့် အကောင့် မဖွင့်ရသေးပါ။ ဆက်လုပ်ရန် စကားဝှက်တစ်ခု ရွေးချယ်ပါ။",
+    signUpTitle: "ဆက်သုံးရန် အကောင့်ဖွင့်ပါ",
+    signUpAction: "အကောင့်ဖွင့်ရန်",
+    signUpPasswordNote: "အနည်းဆုံး စာလုံး ၈ လုံး သုံးပါ။ နောက်တစ်ကြိမ် အကောင့်ဝင်ရင် ဒီစကားဝှက်ကို သုံးပါ။",
+    createSubtitle: "ဒီနံပါတ်နဲ့ အကောင့်မဖွင့်ရသေးပါ။ စကားဝှက် သတ်မှတ်ပါ။",
     createFootnote:
       "နောက်တစ်ဆင့်တွင် ဂဏန်း ၆ လုံးကုဒ်ကို ထည့်လိုက်သည်နှင့် သင့်အကောင့် ဖွင့်ပြီးပါမည်။ နောက်တစ်ကြိမ် ဝင်ရောက်ရာတွင် ဤစကားဝှက် လိုအပ်ပါမည်။",
     passwordHelp: "အနည်းဆုံး စာလုံး ၈ လုံး။",
@@ -137,6 +149,7 @@ export const authText = defineSection({
     passwordAccepted: "စကားဝှက် မှန်ကန်ပါသည်။ ကုဒ်သည် နောက်ဆုံးအဆင့် ဖြစ်ပါသည်။",
     passwordChosen: "စကားဝှက် ရွေးချယ်ပြီးပါပြီ။ ကုဒ်ကို ထည့်လိုက်သည်နှင့် သင့်အကောင့် ဖွင့်ပြီးပါမည်။",
     codeTitle: "ကုဒ်ကို ထည့်ပါ",
+    verifyAction: "အတည်ပြုရန်",
     smsSampleLabel: "သင်ရရှိမည့် စာတို ပုံစံ",
     smsSample: "MyanFlix: 482 913",
     codeLabel: "ဂဏန်း ၆ လုံးကုဒ်",
@@ -144,6 +157,7 @@ export const authText = defineSection({
     verifying: "အတည်ပြုနေသည်",
 
     resetCodeTitle: "စကားဝှက်အသစ် ရွေးချယ်ပါ",
+    backToSignIn: "အကောင့်ဝင်ရန် ပြန်သွားပါ",
     resetCodeHint: (phone: string) =>
       `${phone} အတွက် ဂဏန်း ၆ လုံးကုဒ် တောင်းဆိုပြီးပါပြီ။ ထိုကုဒ်နှင့်အတူ စကားဝှက်အသစ်ကို ထည့်ပါ။`,
     savingPassword: "စကားဝှက်အသစ်ကို သိမ်းနေသည်",

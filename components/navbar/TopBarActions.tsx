@@ -16,13 +16,13 @@ import { paymentService } from "@/services/api/paymentService";
 
 /** 40px round icon button look shared by the top bar's search and bell. */
 export const TOPBAR_ICON_BUTTON =
-  "relative flex size-10 shrink-0 items-center justify-center rounded-full text-fg outline-none transition-colors duration-150 hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
+  "app-top-control relative flex size-10 shrink-0 items-center justify-center rounded-full text-fg outline-none transition-colors duration-150 hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 
 /** Search: opens the search page. */
-export function SearchButton() {
+export function SearchButton({ className }: { className?: string }) {
   const s = useSection(shellText);
   return (
-    <Link href="/search" aria-label={s.search} className={TOPBAR_ICON_BUTTON}>
+    <Link href="/search" aria-label={s.search} className={cn(TOPBAR_ICON_BUTTON, className)}>
       <SearchIcon size={22} />
     </Link>
   );

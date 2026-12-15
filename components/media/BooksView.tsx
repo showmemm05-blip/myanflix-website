@@ -251,7 +251,9 @@ function BooksHub({
         <Row
           title={t.media.newBooks}
           subtitle={m.newestFirst}
-          action={<SeeAllButton label={m.seeAllOf(t.media.newBooks)} onClick={() => showCategory(null)} />}
+          onSeeAll={() => showCategory(null)}
+          seeAllAriaLabel={m.seeAllOf(t.media.newBooks)}
+          seeAllTone="text"
         >
           {pool.slice(0, 14).map((book) => (
             <ShelfBookCard key={book.id} book={book} layout="rail" />
@@ -263,7 +265,9 @@ function BooksHub({
             key={category.id}
             title={category.name}
             subtitle={t.media.bookCount(category.n)}
-            action={<SeeAllButton label={m.seeAllOf(category.name)} onClick={() => showCategory(category.id)} />}
+            onSeeAll={() => showCategory(category.id)}
+            seeAllAriaLabel={m.seeAllOf(category.name)}
+            seeAllTone="text"
           >
             {pool
               .filter((b) => b.categories.some((c) => c.id === category.id))
@@ -341,21 +345,6 @@ function BooksHub({
         />
       </RowStack>
     </div>
-  );
-}
-
-/** A row's "See all" that jumps down to "All books" (a button: it also sets the category). */
-function SeeAllButton({ label, onClick }: { label: string; onClick: () => void }) {
-  const seeAll = useSection(shellText).seeAll;
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="mq-link cursor-pointer rounded-[6px] border-0 bg-transparent p-0 text-[15px] leading-5 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-    >
-      {seeAll}
-    </button>
   );
 }
 

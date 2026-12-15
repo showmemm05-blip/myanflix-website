@@ -27,6 +27,10 @@ export const playText = defineSection({
     // Display names only — the player keeps "Auto" / "Original" / "English" /
     // "Burmese" as its internal values.
     qualityAuto: "Auto",
+    playerSettings: "Player settings",
+    phoneFullscreen: "Fullscreen",
+    phoneExitFullscreen: "Exit fullscreen",
+    upgradeQuality: "Get Premium to watch in up to 1080p",
     seekHud: (delta: number) => `${delta > 0 ? "+" : ""}${delta}s`,
     // ── Player: episode panel and up next ───────────────────────────────
     closeEpisodes: "Close episodes",
@@ -83,6 +87,10 @@ export const playText = defineSection({
     muted: "အသံပိတ်ထားသည်",
     volumePercent: (percent: number) => `အသံ ${percent}%`,
     qualityAuto: "အလိုအလျောက်",
+    playerSettings: "ဗီဒီယို ဆက်တင်များ",
+    phoneFullscreen: "မျက်နှာပြင်အပြည့်",
+    phoneExitFullscreen: "မျက်နှာပြင်အပြည့်မှ ထွက်ရန်",
+    upgradeQuality: "1080p အထိ ကြည့်ရန် Premium ရယူပါ",
     seekHud: (delta: number) => `${delta > 0 ? "+" : ""}${delta} စက္ကန့်`,
     closeEpisodes: "အပိုင်းစာရင်းကို ပိတ်ရန်",
     seasons: "ရာသီများ",

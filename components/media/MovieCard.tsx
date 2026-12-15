@@ -17,7 +17,7 @@ import { shellText } from "@/lib/i18n/sections/shell";
 import { metaLine } from "@/lib/title-facts";
 import type { Movie } from "@/types/movie";
 import type { SeriesListItem } from "@/types/series";
-import { isRecent } from "./media-data";
+import { isNewMovie, isRecent } from "./media-data";
 
 /**
  * THE MEDIA HUBS' TITLE CARDS — thin adapters from the API shapes onto the
@@ -62,7 +62,7 @@ export const MovieCard = memo(function MovieCard({
       meta={meta}
       rating={showRating ? rating : null}
       premium={movie.accessType === "SUBSCRIPTION"}
-      isNew={isRecent(movie.createdAt)}
+      isNew={isNewMovie(movie.createdAt)}
       playHref={canPlay ? `/player/${movie.id}` : null}
       onToggleList={() => toggleWatchlist(movie.id)}
       listSaved={isInWatchlist(movie.id)}

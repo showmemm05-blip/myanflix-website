@@ -22,7 +22,7 @@ export interface WatchHistoryViewProps {
 }
 
 /** History rows: auto-fill from 400px (3 across at 1440), one column on phones. */
-const gridClass = "mq-stack grid grid-cols-[repeat(auto-fill,minmax(400px,1fr))] gap-x-4 gap-y-3";
+const gridClass = "mq-stack grid grid-cols-[repeat(auto-fill,minmax(min(100%,400px),1fr))] gap-x-4 gap-y-3";
 
 /**
  * The Watch history page (WatchHistory board): the Library heading with the
@@ -49,9 +49,7 @@ export function WatchHistoryView({ entries, isLoading, isError, onRetry }: Watch
   return (
     <>
       <LibraryHeader
-        current="history"
         title={lib.watchHistory}
-        subtitle={t.watchHistory.subtitle}
         aside={ready ? lib.historyCount(entries.length) : undefined}
       />
 

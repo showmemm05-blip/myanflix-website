@@ -23,19 +23,16 @@ import {
   BackIcon,
   BookGlyph,
   CloudOffReaderIcon,
-  CollapseIcon,
   DeviceIcon,
-  ExpandIcon,
-  FirstIcon,
   ForwardChevronIcon,
-  LastIcon,
   PagesStripIcon,
   RibbonIcon,
   TrashIcon,
   TypeSettingsIcon,
 } from "./reader-icons";
+import { Modal } from "@/components/system/Modal";
+import { Button } from "@/components/ui/button";
 import { ReaderSettingsPanel } from "./ReaderSettingsPanel";
-import { ShortcutsHelp } from "./reader-shortcuts";
 import {
   useAnnotations,
   type Bookmark,
@@ -158,10 +155,10 @@ export function PageReader({
   const [chapterId, setChapterId] = useState<string | null>(initialChapterId);
   const [currentPage, setCurrentPage] = useState(1);
   const [jumpValue, setJumpValue] = useState("");
+  const [jumpOpen, setJumpOpen] = useState(false);
   const [contentsOpen, setContentsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [thumbsOpen, setThumbsOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // ── Settings & per-book view memory ────────────────────────────────────
   // Global v2 settings, with this book's remembered {pageMode, fit} layered
@@ -263,7 +260,7 @@ export function PageReader({
 
   // Bars stay up while any panel is open — see useReaderChrome.
   const { visible: chromeVisible } = useReaderChrome(
-    contentsOpen || settingsOpen || thumbsOpen || shortcutsOpen,
+    contentsOpen || settingsOpen || thumbsOpen || jumpOpen,
     { autoHide: settings.autoHideChrome },
   );
 
@@ -630,6 +627,7 @@ export function PageReader({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (jumpOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -725,13 +723,10 @@ export function PageReader({
         case "R":
           rotate();
           break;
-        case "?":
-          setShortcutsOpen(true);
-          break;
         case "Escape":
-          // Drawer, settings and help each close themselves on Escape; only
+          // Drawer and settings each close themselves on Escape; only
           // once nothing is stacked does Escape mean "leave fullscreen".
-          if (contentsOpen || settingsOpen || shortcutsOpen) break;
+          if (contentsOpen || settingsOpen || jumpOpen) break;
           if (thumbsOpen) setThumbsOpen(false);
           else if (fs.active) fs.toggle();
           break;
@@ -756,8 +751,8 @@ export function PageReader({
     rotate,
     contentsOpen,
     settingsOpen,
-    shortcutsOpen,
     thumbsOpen,
+    jumpOpen,
   ]);
 
   const handleJump = (e: React.FormEvent) => {
@@ -766,6 +761,7 @@ export function PageReader({
     if (Number.isInteger(parsed) && parsed >= 1 && parsed <= total) {
       goToPage(parsed);
       setJumpValue("");
+      setJumpOpen(false);
     }
   };
 
@@ -1033,30 +1029,30 @@ export function PageReader({
     >
       {/* Top bar — floats over the pages and fades while reading. */}
       <ReaderBar visible={chromeVisible}>
-        <div className="mx-auto flex h-16 w-full items-center gap-1 px-[clamp(8px,2vw,24px)]">
+        <div className="mx-auto flex h-16 w-full items-center gap-1 px-[clamp(8px,2vw,24px)] max-desk:h-[60px] max-desk:gap-0.5 max-desk:px-2">
           <CloseBookLink bookId={book.id} />
           <ContentsToggle expanded={contentsOpen} onClick={() => setContentsOpen(true)} />
 
           {/* Book above, chapter below: in a serialised title the chapter is
               what tells you where you are. */}
-          <div className="min-w-0 flex-1 text-center max-desk:hidden">
-            <p className="m-0 truncate text-[15px] leading-5 font-extrabold" style={{ color: "var(--ink)" }}>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="m-0 truncate text-[15px] leading-5 font-extrabold max-desk:text-xs max-desk:font-semibold" style={{ color: "var(--ink)" }}>
               {book.title}
             </p>
             {chapter && (
               <p
-                className="m-0 truncate text-[12px] leading-[17px] font-semibold"
+                className="m-0 truncate text-[12px] leading-[17px] font-semibold max-desk:hidden"
                 style={{ color: "var(--ink-faint)" }}
               >
                 {index >= 0 ? `${r.chapterLabel(index + 1)} · ${chapter.title}` : chapter.title}
               </p>
             )}
           </div>
-          <span aria-hidden className="flex-1 desk:hidden" />
 
           <ReaderButton
             label={r.thumbnails}
             active={thumbsOpen}
+            className="max-desk:hidden"
             onClick={() => setThumbsOpen((open) => !open)}
           >
             <PagesStripIcon size={21} />
@@ -1092,21 +1088,12 @@ export function PageReader({
                   canZoomIn: zoom < ZOOM_MAX,
                   canZoomOut: zoom > ZOOM_MIN,
                 }}
+                onShowThumbnails={() => { setSettingsOpen(false); setThumbsOpen(true); }}
                 onRotate={rotate}
                 fullscreen={fs}
               />
             )}
           </SettingsSlot>
-          {fs.supported && (
-            <ReaderButton
-              label={fs.active ? r.exitFullscreen : r.fullscreen}
-              active={fs.active}
-              onClick={fs.toggle}
-              className="max-desk:hidden"
-            >
-              {fs.active ? <CollapseIcon size={19} /> : <ExpandIcon size={19} />}
-            </ReaderButton>
-          )}
         </div>
       </ReaderBar>
 
@@ -1237,16 +1224,8 @@ export function PageReader({
       />
 
       {/* Page bar */}
-      <ReaderBar visible={chromeVisible} position="bottom" progress={bookPercent}>
-        <div className="mx-auto flex h-16 w-full items-center justify-center gap-1 px-[clamp(8px,2vw,24px)]">
-          <ReaderButton
-            label={r.firstPage}
-            disabled={currentPage <= 1}
-            onClick={() => goToPage(1)}
-            className="max-desk:hidden"
-          >
-            <FirstIcon size={20} />
-          </ReaderButton>
+      <ReaderBar visible={chromeVisible} position="bottom" progress={bookPercent} phoneProgress={total ? currentPage / total * 100 : 0}>
+        <div className="mx-auto flex h-16 w-full items-center justify-center gap-1 px-[clamp(8px,2vw,24px)] max-desk:mt-2 max-desk:h-11 max-desk:px-3">
           <ReaderButton
             label={r.previousPage}
             // On the stage, page 1 still turns back a CHAPTER — only a true
@@ -1259,31 +1238,10 @@ export function PageReader({
             <BackIcon size={20} />
           </ReaderButton>
 
-          <form onSubmit={handleJump} className="mx-1.5 flex items-center gap-2">
-            <input
-              value={jumpValue}
-              onChange={(e) =>
-                setJumpValue(e.target.value.replace(/[^0-9]/g, ""))
-              }
-              placeholder={String(currentPage)}
-              aria-label={r.jumpToPage}
-              inputMode="numeric"
-              className="h-9 w-14 rounded-[10px] border-0 p-0 text-center text-[15px] font-bold tabular-nums outline-none placeholder:text-[color:var(--ink)] focus:shadow-[inset_0_0_0_1.5px_var(--mq-crimson)]"
-              style={{
-                background: "var(--rule)",
-                color: "var(--ink)",
-              }}
-            />
-            <span className="text-sm leading-5 font-semibold tabular-nums" style={{ color: "var(--ink-faint)" }}>
-              / {total}
-            </span>
-            <span
-              className="ml-1.5 text-[13px] leading-[18px] tabular-nums max-desk:hidden"
-              style={{ color: "var(--ink-faint)" }}
-            >
-              {Math.round(zoom * 100)}%
-            </span>
-          </form>
+          <ReaderButton label={r.jumpToPage} disabled={!total}
+            className="flex-1 nums desk:max-w-48" onClick={() => { setJumpValue(""); setJumpOpen(true); }}>
+            {total ? `${currentPage} / ${total}` : "–"}
+          </ReaderButton>
 
           <ReaderButton
             label={r.nextPage}
@@ -1292,18 +1250,19 @@ export function PageReader({
           >
             <ForwardChevronIcon size={20} />
           </ReaderButton>
-          <ReaderButton
-            label={r.lastPage}
-            disabled={currentPage >= total}
-            onClick={() => goToPage(total)}
-            className="max-desk:hidden"
-          >
-            <LastIcon size={20} />
-          </ReaderButton>
         </div>
       </ReaderBar>
 
+      <Modal open={jumpOpen} onOpenChange={setJumpOpen} title={r.jumpToPage} subtitle={r.pageOf(currentPage, total)} size="sm">
+        <form onSubmit={handleJump} className="grid gap-3">
+          <input type="number" min={1} max={total} value={jumpValue} onChange={(event) => setJumpValue(event.target.value)}
+            className="w-full rounded-xl border border-hairline-strong bg-raised p-3 text-fg nums"
+            inputMode="numeric" placeholder={String(currentPage)} aria-label={r.jumpToPage} autoFocus required />
+          <Button type="submit" variant="commit" size="block">{r.jumpToPage}</Button>
+        </form>
+      </Modal>
       <ContentsDrawer
+        scanned
         open={contentsOpen}
         onClose={() => setContentsOpen(false)}
         bookId={book.id}
@@ -1314,12 +1273,6 @@ export function PageReader({
           { id: "contents", label: r.contents, content: contentsList },
           { id: "bookmarks", label: r.bookmarks, content: bookmarksTab },
         ]}
-      />
-
-      <ShortcutsHelp
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        themeClass={READER_THEME_CLASS[settings.theme]}
       />
 
       {/* The dimmer last: "brightness" veils everything, bars included. */}

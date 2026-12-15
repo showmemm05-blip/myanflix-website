@@ -37,7 +37,10 @@ export function Row({
   title,
   subtitle,
   seeAllHref,
+  onSeeAll,
   seeAllLabel,
+  seeAllAriaLabel,
+  seeAllTone = "link",
   action,
   arrows = true,
   headingLevel = "h2",
@@ -48,10 +51,13 @@ export function Row({
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
-  /** Shows the crimson "See all" link. */
+  /** Links to the full shelf. Use onSeeAll for an in-page action. */
   seeAllHref?: string;
+  onSeeAll?: () => void;
   /** Replaces "See all" (e.g. "Watch history"). */
   seeAllLabel?: string;
+  seeAllAriaLabel?: string;
+  seeAllTone?: "link" | "text";
   /** Anything else for the header's right side (rendered before See all). */
   action?: ReactNode;
   arrows?: boolean;
@@ -97,10 +103,21 @@ export function Row({
   };
 
   const Heading = headingLevel;
+  const textSeeAll = seeAllTone === "text" && Boolean(onSeeAll || seeAllHref);
+  const railArrows = arrows && (
+    <div className="flex gap-2 opacity-0 transition-opacity duration-200 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-desk:hidden">
+      <RowArrow label={s.scrollLeft} disabled={edges.start} onClick={() => scrollBy(-1)}>
+        <ChevronLeftIcon size={18} />
+      </RowArrow>
+      <RowArrow label={s.scrollRight} disabled={edges.end} onClick={() => scrollBy(1)}>
+        <ChevronRightIcon size={18} />
+      </RowArrow>
+    </div>
+  );
 
   return (
     <section aria-labelledby={headingId} className={cn("group/row", className)}>
-      <div className="flex items-end justify-between gap-4 px-gutter">
+      <div className={cn("flex justify-between gap-4 px-gutter", textSeeAll ? "items-center" : "items-end")}>
         <div className="min-w-0">
           <Heading id={headingId} className="text-section-title text-fg">
             {title}
@@ -108,22 +125,12 @@ export function Row({
           {subtitle && <p className="mt-0.5 text-sm leading-5 text-fg-faint">{subtitle}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-4">
+          {textSeeAll && railArrows}
           {action}
-          {seeAllHref && (
-            <Link href={seeAllHref} className="mq-link rounded-[6px] text-[15px] leading-5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link">
-              {seeAllLabel ?? s.seeAll}
-            </Link>
+          {(onSeeAll || seeAllHref) && (
+            <SeeAllAction href={seeAllHref} onClick={onSeeAll} label={seeAllLabel} ariaLabel={seeAllAriaLabel} tone={seeAllTone} />
           )}
-          {arrows && (
-            <div className="flex gap-2 opacity-0 transition-opacity duration-200 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-desk:hidden">
-              <RowArrow label={s.scrollLeft} disabled={edges.start} onClick={() => scrollBy(-1)}>
-                <ChevronLeftIcon size={18} />
-              </RowArrow>
-              <RowArrow label={s.scrollRight} disabled={edges.end} onClick={() => scrollBy(1)}>
-                <ChevronRightIcon size={18} />
-              </RowArrow>
-            </div>
-          )}
+          {!textSeeAll && railArrows}
         </div>
       </div>
       <Rail ref={railRef} className={railClassName}>
@@ -131,6 +138,38 @@ export function Row({
       </Rail>
     </section>
   );
+}
+
+export function SeeAllAction({ href, onClick, label, ariaLabel, tone = "text" }: {
+  href?: string;
+  onClick?: () => void;
+  label?: string;
+  ariaLabel?: string;
+  tone?: "link" | "text";
+}) {
+  const s = useSection(shellText);
+  const className = cn(
+    "rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
+    tone === "text"
+      ? "inline-flex min-h-11 items-center justify-end gap-0.5 pl-2 text-sm leading-5 font-extrabold text-fg hover:opacity-80 active:opacity-70"
+      : "mq-link text-[15px] leading-5",
+  );
+  const content = (
+    <>
+      {label ?? s.seeAll}
+      {tone === "text" && <ChevronRightIcon size={14} aria-hidden />}
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-label={ariaLabel} className={cn("cursor-pointer border-0 bg-transparent p-0", className)}>
+        {content}
+      </button>
+    );
+  }
+
+  return href ? <Link href={href} aria-label={ariaLabel} className={className}>{content}</Link> : null;
 }
 
 function RowArrow({

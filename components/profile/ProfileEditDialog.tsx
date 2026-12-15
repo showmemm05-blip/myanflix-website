@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Image as ImageIcon, KeyRound, UserRound } from "lucide-react";
+import { Image as ImageIcon, UserRound } from "lucide-react";
 
 import { Modal } from "@/components/system";
 import {
   ProfileDetailsForm,
-  ProfilePasswordForm,
   ProfilePhotoEditor,
   ProfileSectionHeading,
 } from "@/components/profile/ProfileSections";
@@ -14,18 +13,9 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/context/language-context";
 import type { AppUser } from "@/types/user";
 
-type Part = "photo" | "details" | "password";
+type Part = "photo" | "details";
 
-/**
- * THE Edit profile dialog (Profile board): one Marquee dialog — a centred
- * 560px panel on desktop, a bottom sheet on phones — with three parts that
- * each save on their own: Photo, Details, Password.
- *
- * Closing keeps an unsaved display-name edit (the name lives here, and this
- * component stays mounted), but always wipes the password inputs (they live
- * in the form, which unmounts with the dialog). A close is refused outright
- * while any save is in flight, so nothing is left half-applied.
- */
+/** Edit the photo and display name from the Profile page. */
 export function ProfileEditDialog({
   user,
   open,
@@ -40,9 +30,8 @@ export function ProfileEditDialog({
   const [busyParts, setBusyParts] = useState<Record<Part, boolean>>({
     photo: false,
     details: false,
-    password: false,
   });
-  const busy = busyParts.photo || busyParts.details || busyParts.password;
+  const busy = busyParts.photo || busyParts.details;
   const busyFor = (part: Part) => (value: boolean) => setBusyParts((prev) => ({ ...prev, [part]: value }));
 
   const handleOpenChange = (next: boolean) => {
@@ -73,7 +62,7 @@ export function ProfileEditDialog({
           title={t.profile.photoSection}
           description={t.profile.photoSectionDescription}
         />
-        <ProfilePhotoEditor user={user} size={80} locked={busyParts.details || busyParts.password} onBusyChange={busyFor("photo")} />
+        <ProfilePhotoEditor user={user} size={80} locked={busyParts.details} onBusyChange={busyFor("photo")} />
       </section>
 
       <section className={sectionClass}>
@@ -91,14 +80,6 @@ export function ProfileEditDialog({
         />
       </section>
 
-      <section className={sectionClass}>
-        <ProfileSectionHeading
-          icon={<KeyRound className="size-[18px]" strokeWidth={1.75} />}
-          title={t.profile.passwordSection}
-          description={t.profile.passwordSectionDescription}
-        />
-        <ProfilePasswordForm idPrefix="profile" layout="stack" onBusyChange={busyFor("password")} />
-      </section>
     </Modal>
   );
 }

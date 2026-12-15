@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, use, useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { memo, use, useCallback, useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,8 +8,8 @@ import Hls from "hls.js";
 import {
   PlayerControls,
   SpeedQualityMenu,
+  subtitleCode,
   SUBTITLES_OFF,
-  type PrefetchStatusDisplay,
   type SubtitleTrackOption,
 } from "@/components/player/PlayerControls";
 import {
@@ -18,7 +18,8 @@ import {
   saveSubtitleStyle,
   type SubtitleStyleSettings,
 } from "@/components/player/SubtitleOverlay";
-import { AmbientBackdrop } from "@/components/player/AmbientBackdrop";
+import { PhonePlayerControls, PhonePlayerSheet, type PhonePlayerPanel } from "@/components/player/PhonePlayerControls";
+import { PhonePlayerComments, PhonePlayerDetails } from "@/components/player/PhonePlayerDetails";
 import { PlayerHud, type HudMessage } from "@/components/player/PlayerHud";
 import { EpisodeRail } from "@/components/player/EpisodeRail";
 import { UpNextOverlay } from "@/components/player/UpNextOverlay";
@@ -47,17 +48,12 @@ import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import { ShareDialog } from "@/components/modals/ShareDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  AccessBadge,
   Artwork,
-  CheckIcon,
   CrownIcon,
   LockIcon,
   MediaCard,
-  PlusIcon,
-  Rating,
   Row,
   RowSkeleton,
-  ShareIcon,
 } from "@/components/system";
 import { useMovie, useSimilarMovies } from "@/hooks/use-movies";
 import { useAuth } from "@/lib/context/auth-context";
@@ -197,18 +193,6 @@ interface CornerLedger {
   final: boolean;
   /** Set when CornerAd is visible with its picture loaded; cleared when a showing starts or ends. */
   pictureReady: boolean;
-}
-
-function samePrefetchStatus(a: PrefetchStatusDisplay | null, b: PrefetchStatusDisplay | null): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return (
-    a.downloadedCount === b.downloadedCount &&
-    a.downloadingCount === b.downloadingCount &&
-    a.queuedCount === b.queuedCount &&
-    a.cachedRangeStart === b.cachedRangeStart &&
-    a.cachedRangeEnd === b.cachedRangeEnd
-  );
 }
 
 interface QualityLevel {
@@ -512,7 +496,12 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [volume, setVolume] = useState(80);
   const [isMuted, setIsMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [expandedStage, setExpandedStage] = useState(false);
+  const isFullscreen = nativeFullscreen || expandedStage;
+  const phonePlayer = useMediaQuery("(width < 45rem), (orientation: landscape) and (pointer: coarse) and (height < 36rem)");
+  const [phonePanel, setPhonePanel] = useState<PhonePlayerPanel | null>(null);
+  const lastPhoneSide = useRef<"left" | "right" | null>(null);
   /**
    * Why this player instance gave up (lib/streaming/linkRecovery.ts): the
    * signed link could not be renewed, the network budget ran out, the media
@@ -523,11 +512,6 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   const [playbackFailure, setPlaybackFailure] = useState<PlaybackFailure | null>(null);
   /** The ad-to-title hand-off is on (see adHandoffFor) — never past a failed build. */
   const adHandoff = adHandoffFor === movieId && playbackFailure === null;
-  // Theater = the full-window stage with the episode panel floating over it
-  // (the approved board's default); off = the framed video with the list
-  // beside it, as the website used to open. T or the control-row button
-  // switches between them.
-  const [isTheater, setIsTheater] = useState(true);
   /** The episode panel (series only) — open by default, as the list always was. */
   const [isRailOpen, setIsRailOpen] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -544,15 +528,17 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   const [controlsVisible, setControlsVisible] = useState(true);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const openShare = useCallback(() => setShareOpen(true), []);
+  const openPhoneEpisodes = useCallback(() => setPhonePanel("episodes"), []);
+  const toggleSaved = useCallback(() => toggleWatchlist(movieId), [movieId, toggleWatchlist]);
   const [bufferedRanges, setBufferedRanges] = useState<[number, number][]>([]);
-  const [prefetchStatus, setPrefetchStatus] = useState<PrefetchStatusDisplay | null>(null);
   const [hud, setHud] = useState<HudMessage | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   // The bottom row's Subtitles & audio pop-up and the top row's speed/quality
   // pop-up each report in; either one holds the controls open.
   const [isControlsMenuOpen, setIsControlsMenuOpen] = useState(false);
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
-  const isMenuOpen = isControlsMenuOpen || isSpeedMenuOpen;
+  const isMenuOpen = phonePlayer ? phonePanel !== null : isControlsMenuOpen || isSpeedMenuOpen;
   const [upNextSeconds, setUpNextSeconds] = useState<number | null>(null);
 
   const networkQuality = useNetworkQuality({ hlsRef, isBuffering, loadedFragmentCountRef, active: hasStarted });
@@ -618,7 +604,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   // Keeps the fullscreen icon correct even when fullscreen is entered/exited by
   // something other than our own button — e.g. the browser's own Esc handling.
   useEffect(() => {
-    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const handleFullscreenChange = () => setNativeFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
@@ -891,30 +877,20 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
     if (videoRef.current) videoRef.current.playbackRate = speed;
   }, [speed, adPlaying]);
 
-  // Poll the real <video> buffered ranges + prefetch cache status so the UI can show
-  // the user what the prefetch system is actually doing, not just a spinner.
-  // State is only replaced when something actually changed — a fresh array/object
-  // every tick would re-render the whole page twice a second for nothing. While
-  // paused the poll slows to every 2 s (downloads the prefetcher finishes during
-  // a pause fire no <video> event), and the element's own `progress` and `seeked`
-  // events refresh it straight away.
+  // Keep the seek bar's buffered ranges current without replacing unchanged state.
   useEffect(() => {
-    if (!hasStarted) return;
     const video = videoRef.current;
+    if (!hasStarted || !video) return;
     const readStatus = () => {
-      if (video) {
-        const ranges: [number, number][] = [];
-        for (let i = 0; i < video.buffered.length; i++) {
-          ranges.push([video.buffered.start(i), video.buffered.end(i)]);
-        }
-        setBufferedRanges((previous) => (sameRanges(previous, ranges) ? previous : ranges));
+      const ranges: [number, number][] = [];
+      for (let i = 0; i < video.buffered.length; i++) {
+        ranges.push([video.buffered.start(i), video.buffered.end(i)]);
       }
-      const status = prefetchRef.current?.getStatus() ?? null;
-      setPrefetchStatus((previous) => (samePrefetchStatus(previous, status) ? previous : status));
+      setBufferedRanges((previous) => (sameRanges(previous, ranges) ? previous : ranges));
     };
     readStatus();
     const interval = setInterval(readStatus, isPlaying ? STATUS_POLL_MS : PAUSED_STATUS_POLL_MS);
-    if (isPlaying || !video) return () => clearInterval(interval);
+    if (isPlaying) return () => clearInterval(interval);
     video.addEventListener("progress", readStatus);
     video.addEventListener("seeked", readStatus);
     return () => {
@@ -1356,6 +1332,37 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
     }, VIDEO_CLICK_DELAY_MS);
   }, [togglePlay, resetHideTimer]);
 
+  const handlePhoneStageClick = (event: MouseEvent<HTMLVideoElement>) => {
+    if (isAdActiveRef.current) {
+      handleVideoClick();
+      return;
+    }
+    const stage = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - stage.left) / stage.width;
+    const side = x < 1 / 3 ? "left" : x > 2 / 3 ? "right" : null;
+    const repeated = side !== null && lastPhoneSide.current === side && Boolean(videoClickTimeout.current);
+    if (videoClickTimeout.current) {
+      clearTimeout(videoClickTimeout.current);
+      videoClickTimeout.current = null;
+    }
+    lastPhoneSide.current = null;
+    if (repeated) {
+      handleSkip(side === "left" ? -10 : 10);
+      resetHideTimer();
+    } else if (!side) {
+      if (showControls) setControlsVisible(false);
+      else resetHideTimer();
+    } else {
+      lastPhoneSide.current = side;
+      videoClickTimeout.current = setTimeout(() => {
+        videoClickTimeout.current = null;
+        lastPhoneSide.current = null;
+        if (showControls) setControlsVisible(false);
+        else resetHideTimer();
+      }, VIDEO_CLICK_DELAY_MS);
+    }
+  };
+
   // Safari's native HLS engine (iOS up to 17.0 — everything newer takes the
   // hls.js path) has no hls.js to report through: the element itself fires
   // `error`. The same one-shot fresh link as the hls.js handler, then the
@@ -1445,14 +1452,38 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
     setSubtitleTrack(trackId);
   }, []);
 
-  const toggleFullscreen = useCallback(() => {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
+  const exitFullscreen = useCallback(() => {
+    setExpandedStage(false);
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
   }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement || expandedStage) {
+      exitFullscreen();
+      return;
+    }
+    const stage = containerRef.current;
+    if (!stage) return;
+    if (stage.requestFullscreen) {
+      void stage.requestFullscreen().catch(() => {
+        if (phonePlayer) setExpandedStage(true);
+      });
+    } else if (phonePlayer) {
+      setExpandedStage(true);
+    }
+  }, [exitFullscreen, expandedStage, phonePlayer]);
+
+  useEffect(() => {
+    if (!expandedStage) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !phonePanel) exitFullscreen(); };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [exitFullscreen, expandedStage, phonePanel]);
 
   const handleVideoDoubleClick = useCallback(() => {
     if (videoClickTimeout.current) {
@@ -1468,7 +1499,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   // Every shortcut confirms itself on screen and wakes the control bar, so the
   // keyboard never feels like it's doing something invisible.
   // While an ad plays (before the movie or at a break) only play/pause, mute,
-  // fullscreen and volume answer; seeking, theater mode and the next episode
+  // fullscreen and volume respond; seeking and the next episode
   // wait for the title.
   usePlayerHotkeys(canWatch && Boolean(streamInfo), {
     onTogglePlay: () => {
@@ -1510,10 +1541,6 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
       resetHideTimer();
     },
     onToggleFullscreen: toggleFullscreen,
-    onToggleTheater: () => {
-      if (adPlaying || breakRef.current) return;
-      setIsTheater((theater) => !theater);
-    },
     onNextEpisode: nextEpisode && !adPlaying && !breakActive ? () => goToEpisode(nextEpisode.id) : undefined,
   });
 
@@ -1547,9 +1574,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   const inWatchlist = isInWatchlist(movie.id);
   const hasEpisodeNumbers = movie.seriesId && movie.seasonNumber != null && movie.episodeNumber != null;
   const showRail = Boolean(movie.seriesId);
-  const railOpen = showRail && isRailOpen;
-  // null when the runtime was never measured — the runtime is dropped rather than reading "0m".
-  const runtime = formatDuration(movie.duration);
+  const railOpen = showRail && isRailOpen && !phonePlayer;
   // The synopsis in the site's language (the other one when that is missing);
   // "" for a title with neither, and then the paragraph is left out.
   const description = localizedDescription(movie, language);
@@ -1562,6 +1587,8 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
     id: track.index,
     label: track.name || t.player.controls.subtitleTrackFallback(track.index + 1),
   }));
+
+  const selectedSubtitle = subtitleOptions.find((track) => track.id === subtitleTrack);
 
   /** The stream is in hand and nothing has failed — the HUD is live. */
   const playable = canWatch && !isStreamLoading && !notReadyYet && !streamError && playbackFailure === null;
@@ -1588,10 +1615,6 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
   // A returning member's profile (or the stream link) is still on its way —
   // or the stream is in hand but the ad decision is not yet (4 s at most).
   const showSpinner = canWatch ? isStreamLoading || (playable && adStage === "deciding") : isAuthLoading;
-  // In theater mode the panel floats over the right of the picture, so the HUD
-  // makes room for it (desktop only — on phones the panel sits under the video,
-  // and fullscreen shows the video element alone).
-  const panelFloats = isTheater && railOpen && !isFullscreen;
 
   /**
    * The corner picture may be seen right now: the tab in front, the player
@@ -1712,35 +1735,25 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               }
             : null;
 
-  const kbd = "h-[22px] rounded-badge bg-raised px-[7px] font-sans text-[12px] leading-[22px] font-bold text-fg-body";
-
   return (
     <div className="relative flex flex-col pb-24 text-fg">
-      <AmbientBackdrop
-        videoRef={videoRef}
-        posterUrl={movie.coverUrl ?? null}
-        seed={movie.title}
-        active={hasStarted && !breakActive}
-      />
-
       <section
         aria-label={movie.title}
         className={cn(
           "relative",
-          isTheater
-            ? "desk:h-[clamp(560px,62.5vw,100vh)] desk:overflow-hidden desk:bg-black"
-            : cn(
-                "desk:grid desk:items-stretch desk:gap-6 desk:px-gutter desk:pt-6",
-                railOpen ? "desk:grid-cols-[minmax(0,1fr)_clamp(300px,26vw,380px)]" : "desk:grid-cols-1",
-              ),
+          phonePlayer && "sticky top-0 z-30 bg-black pt-[env(safe-area-inset-top)]",
+          !phonePlayer && "desk:grid desk:items-stretch desk:gap-6 desk:px-gutter desk:pt-6",
+          railOpen && "desk:grid-cols-[minmax(0,1fr)_clamp(300px,26vw,380px)]",
         )}
       >
         <div
           ref={containerRef}
-          onMouseMove={resetHideTimer}
+          onMouseMove={phonePlayer ? undefined : resetHideTimer}
           className={cn(
-            "relative overflow-hidden bg-black max-desk:aspect-video",
-            isTheater ? "desk:absolute desk:inset-0" : "desk:aspect-video desk:rounded-dialog",
+            "overflow-hidden bg-black",
+            expandedStage ? "fixed inset-0 z-[70] size-full" : "relative",
+            !isFullscreen && "aspect-video",
+            !phonePlayer && "desk:rounded-dialog",
             "[&:fullscreen]:rounded-none",
             // A cursor hovering over a playing film is just clutter.
             !showControls && isPlaying && "cursor-none",
@@ -1770,11 +1783,10 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
             // `Access-Control-Allow-Origin: *`, so this costs nothing on
             // either path (hls.js feeds a same-origin MSE blob regardless)
             // and is the precondition for a `<track>` element ever being
-            // side-loaded here — and for AmbientBackdrop's canvas to stop
-            // being tainted by Safari's native, cross-origin source.
+            // side-loaded here.
             crossOrigin="anonymous"
-            onClick={canWatch ? handleVideoClick : undefined}
-            onDoubleClick={canWatch ? handleVideoDoubleClick : undefined}
+            onClick={canWatch ? phonePlayer ? handlePhoneStageClick : handleVideoClick : undefined}
+            onDoubleClick={canWatch && !phonePlayer ? handleVideoDoubleClick : undefined}
             // While the ad is on the element every handler takes its ad
             // branch first (isAdActiveRef): nothing the title keeps —
             // hasStarted, the position, the duration, progress saves, up
@@ -1858,8 +1870,8 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               )}
             >
               <div className="absolute inset-0 bg-[rgba(8,8,11,0.18)]" />
-              <div className="absolute inset-x-0 top-0 h-[180px] bg-[linear-gradient(180deg,rgba(8,8,11,0.78)_0%,rgba(8,8,11,0)_100%)]" />
-              <div className="absolute inset-x-0 bottom-0 h-[300px] bg-[linear-gradient(180deg,rgba(8,8,11,0)_0%,rgba(8,8,11,0.9)_100%)]" />
+              <div className="absolute inset-x-0 top-0 h-[76px] desk:h-[180px] bg-[linear-gradient(180deg,rgba(8,8,11,0.78)_0%,rgba(8,8,11,0)_100%)]" />
+              <div className="absolute inset-x-0 bottom-0 h-[92px] desk:h-[300px] bg-[linear-gradient(180deg,rgba(8,8,11,0)_0%,rgba(8,8,11,0.9)_100%)]" />
             </div>
           )}
           {wall && (
@@ -1886,25 +1898,20 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               onToggleFullscreen={toggleFullscreen}
               onPictureClick={handleVideoClick}
               onPictureDoubleClick={handleVideoDoubleClick}
-              avoidPanel={panelFloats}
               onFinish={handleBreakFinished}
             />
           )}
 
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-y-0 right-0 left-0 z-10",
-              panelFloats && "desk:right-[calc(clamp(300px,26vw,380px)+32px)]",
-            )}
-          >
+          <div className="pointer-events-none absolute inset-y-0 right-0 left-0 z-10">
             <SubtitleOverlay
               lines={breakActive ? NO_SUBTITLE_LINES : subtitleLines}
               style={subtitleStyle}
               liftForControls={showControls}
+              compact={phonePlayer && !isFullscreen}
             />
 
             {/* Top row: back, title, connection, speed & quality. */}
-            <div
+            {!phonePlayer && <div
               className={cn(
                 "absolute inset-x-[clamp(16px,2.5vw,32px)] top-5 flex items-center gap-3.5 transition-opacity duration-300 ease-out",
                 showControls ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
@@ -1949,10 +1956,23 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
                   onOpenChange={setIsSpeedMenuOpen}
                 />
               )}
-            </div>
+            </div>}
+
+            {phonePlayer && !adPlaying && !breakActive && (
+              <PhonePlayerControls
+                visible={showControls || Boolean(wall)} playable={movieHud} fullscreen={isFullscreen}
+                backHref={backHref} title={topTitle} subtitle={topSub} muted={isMuted} onToggleMute={toggleMute}
+                onToggleFullscreen={toggleFullscreen} onPanel={setPhonePanel} onExit={exitFullscreen}
+                hasSubtitles={subtitleOptions.length > 0} hasEpisodes={showRail}
+                speed={speed} quality={quality} subtitleTag={selectedSubtitle ? subtitleCode(selectedSubtitle.label) : undefined}
+                onNextEpisode={nextEpisode ? () => goToEpisode(nextEpisode.id) : undefined}
+                seek={{ currentTime, duration: durationSeconds, bufferedRanges, markers: breakMarkers,
+                  onSeek: applySeek, onScrubbingChange: setIsScrubbing }}
+              />
+            )}
 
             {/* With the HUD faded, the connection disc stays on its own. */}
-            {hasStarted && !showControls && (
+            {!phonePlayer && hasStarted && !showControls && (
               <NetworkStatusIcon
                 quality={networkQuality}
                 className="absolute top-6 right-[clamp(16px,2.5vw,32px)]"
@@ -1976,10 +1996,12 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               />
             )}
 
-            {movieHud && !isBuffering && !adHandoff && (
+            {movieHud && (!isBuffering || phonePlayer) && !adHandoff && (
               <div
+                inert={!showControls}
                 className={cn(
-                  "absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-14 transition-opacity duration-300 ease-out max-desk:gap-7",
+                  "absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center transition-opacity duration-300 ease-out",
+                  phonePlayer ? isFullscreen ? "gap-12" : "gap-8" : "gap-14",
                   showControls ? "opacity-100" : "opacity-0",
                 )}
               >
@@ -2006,11 +2028,16 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
                   aria-label={isPlaying ? t.player.controls.pause : t.player.meta.play}
                   className={cn(
                     buttonVariants({ variant: "play" }),
-                    "size-20 rounded-full p-0 shadow-[0_14px_36px_rgba(0,0,0,0.55)] max-desk:size-[60px]",
+                    "rounded-full p-0 shadow-[0_14px_36px_rgba(0,0,0,0.55)]",
+                    phonePlayer ? isFullscreen ? "size-[76px]" : "size-[60px]" : "size-20",
                     showControls ? "pointer-events-auto" : "pointer-events-none",
                   )}
                 >
-                  {isPlaying ? (
+                  {isBuffering ? (
+                    <span role="status" aria-label={p.buffering} className="flex gap-1.5 [&>span]:bg-ink">
+                      <span className={styles.dot} /><span className={styles.dot} /><span className={styles.dot} />
+                    </span>
+                  ) : isPlaying ? (
                     <PauseGlyph size={32} className="max-desk:size-6" />
                   ) : (
                     <PlayGlyph size={34} className="ml-1 max-desk:size-[26px]" />
@@ -2033,7 +2060,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               </div>
             )}
 
-            {movieHud && (
+            {movieHud && !phonePlayer && (
               <div
                 className={cn(
                   "absolute inset-x-0 bottom-0 transition-opacity duration-300 ease-out",
@@ -2050,15 +2077,11 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
                   onScrubbingChange={setIsScrubbing}
                   bufferedRanges={bufferedRanges}
                   breakMarkers={breakMarkers}
-                  prefetchStatus={prefetchStatus}
                   volume={volume}
-                  onVolumeChange={setVolume}
                   isMuted={isMuted}
                   onToggleMute={() => setIsMuted((m) => !m)}
                   isFullscreen={isFullscreen}
                   onToggleFullscreen={toggleFullscreen}
-                  isTheater={isTheater}
-                  onToggleTheater={() => setIsTheater((theater) => !theater)}
                   subtitleTracks={subtitleOptions}
                   subtitleStyle={subtitleStyle}
                   onSubtitleStyleChange={updateSubtitleStyle}
@@ -2099,7 +2122,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
 
             <PlayerHud message={hud} />
 
-            {playable && !breakActive && (isBuffering || adHandoff) && (
+            {playable && !breakActive && (isBuffering || adHandoff) && !(phonePlayer && movieHud && !adHandoff) && (
               <div role="status" className="absolute inset-0 flex items-center justify-center">
                 <span className="flex h-11 items-center gap-2.5 rounded-full bg-art-badge px-[18px] text-sm font-bold text-fg backdrop-blur-[14px]">
                   <span aria-hidden className="flex gap-[5px]">
@@ -2128,6 +2151,7 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
                 role="status"
                 className={cn(
                   "pointer-events-auto absolute inset-0 flex flex-col items-center justify-center px-6 text-center",
+                  phonePlayer && "inset-y-0 inset-x-11 [&>span]:hidden [&>h2]:mt-0 [&>h2]:text-lg [&>p]:text-sm [&>div]:mt-3",
                   styles.fade,
                 )}
               >
@@ -2178,21 +2202,24 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
               </div>
             )}
           </div>
+          {phonePlayer && (
+            <PhonePlayerSheet
+              panel={phonePanel} onChange={setPhonePanel} fullscreen={isFullscreen} container={containerRef}
+              speed={speed} setSpeed={setSpeed} quality={quality} qualities={qualityLevels.map((level) => level.label)}
+              setQuality={handleQualityChange} tracks={subtitleOptions} track={subtitleTrack}
+              setTrack={handleSubtitleTrackChange} subtitleStyle={subtitleStyle} setSubtitleStyle={updateSubtitleStyle}
+              seriesId={movie.seriesId} episodeId={movie.id}
+              onUpgrade={!isSubscribed ? () => { exitFullscreen(); setPhonePanel(null); setSubscribeOpen(true); } : undefined}
+            />
+          )}
         </div>
 
         {railOpen && (
-          <div
-            className={cn(
-              "relative max-desk:m-4 max-desk:h-[520px]",
-              isTheater
-                ? "desk:absolute desk:top-4 desk:right-4 desk:bottom-4 desk:z-30 desk:w-[clamp(300px,26vw,380px)]"
-                : "desk:min-h-[360px]",
-            )}
-          >
+          <div className="relative max-desk:m-4 max-desk:h-[520px] desk:min-h-[360px]">
             <EpisodeRail
               seriesId={movie.seriesId!}
               currentEpisodeId={movie.id}
-              variant={isTheater ? "floating" : "framed"}
+              variant="framed"
               // Closing needs a way back — the Episodes button on the control
               // row — so the close button only shows while the HUD is live.
               onClose={playable ? closeRail : undefined}
@@ -2201,112 +2228,14 @@ export default function PlayerPage({ params }: { params: Promise<{ movieId: stri
         )}
       </section>
 
-      <section
-        aria-labelledby="player-info-title"
-        className="grid grid-cols-1 items-start gap-x-10 gap-y-5 px-gutter pt-10 desk:grid-cols-[minmax(0,1fr)_auto]"
-      >
-        <div className="max-w-[860px] min-w-0">
-          {movie.seriesId && parentSeries ? (
-            <Link
-              href={`/series/${movie.seriesId}`}
-              className="mq-link rounded-[4px] text-[12px] leading-4 font-extrabold tracking-[0.14em] uppercase outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link [&:lang(my)]:tracking-normal"
-            >
-              {parentSeries.title}
-            </Link>
-          ) : (
-            <span className="text-[12px] leading-4 font-extrabold tracking-[0.14em] text-link uppercase [&:lang(my)]:tracking-normal">
-              {t.nav.movies}
-            </span>
-          )}
-          <h1
-            id="player-info-title"
-            className="mt-1.5 text-[clamp(32px,3vw,44px)] leading-[1.08] font-black tracking-[-0.03em] text-fg [&:lang(my)]:leading-[1.3] [&:lang(my)]:tracking-normal"
-          >
-            {movie.title}
-          </h1>
-          {hasEpisodeNumbers && (
-            <p className="mt-1.5 text-[15px] leading-[22px] text-fg-muted tabular-nums">
-              {t.player.meta.seasonEpisode(movie.seasonNumber!, movie.episodeNumber!)}
-            </p>
-          )}
-
-          <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] leading-[22px] text-fg-body tabular-nums">
-            {accessType && <AccessBadge accessType={accessType} />}
-            {movie.rating > 0 && <Rating value={movie.rating} size="lg" />}
-            <span aria-hidden className="text-fg-decor">
-              ·
-            </span>
-            <span>{movie.releaseYear}</span>
-            {runtime && (
-              <>
-                <span aria-hidden className="text-fg-decor">
-                  ·
-                </span>
-                <span>{runtime}</span>
-              </>
-            )}
-            <span aria-hidden className="text-fg-decor">
-              ·
-            </span>
-            <span>{movie.genre}</span>
-            {movie.categories.map((category) => (
-              <span key={category.id} className="contents">
-                <span aria-hidden className="text-fg-decor">
-                  ·
-                </span>
-                <span>{category.name}</span>
-              </span>
-            ))}
-          </div>
-
-          {description && <p className="mt-4 max-w-[68ch] text-body text-fg-body">{description}</p>}
-
-          <p
-            className="mt-[18px] flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[13px] leading-[18px] text-fg-faint max-desk:hidden"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className={kbd}>Space</kbd>
-              {p.keyPlayPause}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className={kbd}>← →</kbd>
-              {p.keySeek}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className={kbd}>F</kbd>
-              {p.keyFullscreen}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className={kbd}>T</kbd>
-              {p.keyTheater}
-            </span>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 desk:pt-[22px]">
-          <Button
-            variant="tonal"
-            size="cta"
-            onClick={() => toggleWatchlist(movie.id)}
-            aria-pressed={inWatchlist}
-          >
-            {inWatchlist ? <CheckIcon size={20} strokeWidth={2} className="text-money" /> : <PlusIcon size={20} />}
-            {inWatchlist ? p.inMyList : p.myList}
-          </Button>
-          <Button
-            variant="tonal"
-            size="cta"
-            onClick={() => setShareOpen(true)}
-            aria-label={t.player.meta.share}
-            aria-haspopup="dialog"
-            className="w-12 px-0"
-          >
-            <ShareIcon size={20} />
-          </Button>
-        </div>
-      </section>
+      <PhonePlayerDetails
+        movie={movie} seriesTitle={parentSeries?.title} description={description} saved={inWatchlist}
+        onSave={toggleSaved} onShare={openShare}
+        onOpenEpisodes={showRail ? phonePlayer ? openPhoneEpisodes : () => setIsRailOpen((open) => !open) : undefined}
+      />
 
       <SimilarTitlesRow movies={similarMovies} isLoading={isSimilarLoading} />
+      {!movie.seriesId && <PhonePlayerComments key={movie.id} movieId={movie.id} />}
 
       <SubscribeDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />
       <ShareDialog

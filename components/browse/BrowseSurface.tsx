@@ -34,13 +34,12 @@ import { cn } from "@/lib/utils";
 import { movieService } from "@/services/api/movieService";
 import type { Movie } from "@/types/movie";
 import type { SeriesListItem, SeriesSortOption } from "@/types/series";
-import { BrowseBar, DensityToggle, type BrowseTab } from "./BrowseBar";
+import { BrowseBar, type BrowseTab } from "./BrowseBar";
 import { ActiveFilterPills } from "./ActiveFilterPills";
-import { ContinueWatchingRail } from "./ContinueWatchingRail";
 import { InfiniteSentinel } from "@/components/media/CatalogParts";
-import { PosterGrid, type GridDensity } from "./PosterGrid";
+import { PosterGrid } from "./PosterGrid";
 import { PosterRail } from "./PosterRail";
-import { CategoryChips, IdleHeader, RecentSearches, TrendingSearches } from "./SearchIdle";
+import { BrowseCategoriesEntry, IdleHeader, RecentSearches, TrendingSearches } from "./SearchIdle";
 import { movieToBrowseItem, seriesToBrowseItem, type BrowseItem } from "./browse-item";
 import { useRecentSearches } from "./recent-searches";
 
@@ -54,23 +53,7 @@ const FilterSheet = dynamic(() => import("@/components/filters/FilterSheet").the
 
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 
-/**
- * THE BROWSE SURFACE — the /search page: the catalogue's search, its
- * filters and its rails. (The /media hubs are CatalogHub now.)
- *
- *  - `/search` (Search + SearchResults boards). Before anything is narrowed it
- *    is the Search page: a big field, the scope tabs, then recent searches,
- *    trending searches, browse-by-category chips, Continue watching, Popular
- *    movies and Series to binge. The moment a term settles or a filter is on,
- *    the same field shrinks (it is the same input — focus never jumps), a
- *    Back button appears, the tabs show their counts, and the page becomes
- *    "Results for …" with sort, grid density, Sort & filter, removable
- *    filter pills and an endless poster grid.
- *
- * Same filter-state owner (`use-catalog-filters`), same query hooks, same
- * drawer. Filtering, sorting and counting all happen SERVER-SIDE: this
- * component only renders pages and totals it was given.
- */
+/** Search a media category with the catalogue's shared filters and pagination. */
 export function BrowseSurface() {
   const { t } = useLanguage();
   const sx = useSection(searchText);
@@ -100,8 +83,6 @@ export function BrowseSurface() {
     updateFilters,
     updateSeriesFilters,
     clearAll,
-    density,
-    setDensity,
     activeCount,
     pills,
     movieQuery,
@@ -138,18 +119,17 @@ export function BrowseSurface() {
    */
   const resultsView = isCatalogTab ? isNarrowed : tab === "books" && Boolean(effectiveTerm);
 
-  // The two home rows the Search page shows (Trending = most purchased,
-  // Popular = top rated). Same query keys as the media hub's rows, so they
-  // share its cache.
-  const mostPurchased = useQuery({
-    queryKey: ["home", "most-purchased"],
-    queryFn: () => movieService.getMostPurchased(),
+  const trending = useQuery({
+    queryKey: ["search", "trending"],
+    queryFn: ({ signal }) => movieService.getMovies({ sort: "mostViewed", limit: 10 }, { signal }).then((page) => page.items),
+    enabled: isMoviesTab && !resultsView,
   });
   const topRated = useQuery({
     queryKey: ["home", "top-rated"],
     queryFn: () => movieService.getTopRated(),
+    enabled: isMoviesTab && !resultsView,
   });
-  const movieFacets = useMovieFacets();
+  const movieFacets = useMovieFacets({ enabled: isMoviesTab && filtersOpen });
   // Series facets feed only the Series tab (its genre chips and its filter sheet).
   const seriesFacets = useSeriesFacets({ enabled: tab === "series" });
 
@@ -162,7 +142,7 @@ export function BrowseSurface() {
     enabled: hydrated && isMoviesTab && (resultsView || filtersOpen),
   });
   // The series list also feeds the idle Movies tab's "Series to binge" rail.
-  const seriesInfinite = useSeriesInfinite(seriesQuery, { enabled: hydrated });
+  const seriesInfinite = useSeriesInfinite(seriesQuery, { enabled: hydrated && tab === "series" });
 
   // Books are searched server-side on the same settled term the movies grid
   // uses (the tab renders from this query alone). The library is
@@ -242,7 +222,7 @@ export function BrowseSurface() {
       ? booksQuery.isLoading
       : showCatalogResults
         ? resultsInfinite.isLoading
-        : isMoviesTab && (topRated.isLoading || seriesInfinite.isLoading));
+        : isMoviesTab && topRated.isLoading);
   const scrollRestored = useRef(false);
   useEffect(() => {
     if (scrollRestored.current || contentLoading) return;
@@ -358,14 +338,6 @@ export function BrowseSurface() {
         : t.search.movies;
   const HeadingTag = resultsView ? "h1" : "h2";
 
-  const intro =
-    !resultsView ? (
-      <>
-        <h1 className="text-title text-fg">{t.nav.search}</h1>
-        <p className="mt-1.5 text-[15px] leading-[22px] text-fg-muted">{sx.pageSubtitle}</p>
-      </>
-    ) : null;
-
   const countLine = (label: string | null, pending: boolean) =>
     label !== null ? (
       <span role="status" className="text-sm leading-5 text-fg-faint nums">
@@ -403,7 +375,7 @@ export function BrowseSurface() {
         </select>
         <ChevronDownIcon size={16} aria-hidden className="pointer-events-none absolute top-3 right-3.5 text-fg-muted" />
       </div>
-      <DensityToggle density={density} onChange={setDensity} />
+
       <button
         type="button"
         aria-haspopup="dialog"
@@ -456,8 +428,8 @@ export function BrowseSurface() {
         search={search}
         onSearchChange={setSearch}
         size={resultsView ? "compact" : "hero"}
-        intro={intro}
         onBack={resultsView ? backToSearch : undefined}
+        allHref={effectiveTerm ? `/search?q=${encodeURIComponent(effectiveTerm)}` : "/search"}
         tabCounts={tabCounts}
         tabsLabel={resultsView ? sx.resultsIn : sx.searchIn}
         controlsId={resultsId}
@@ -472,40 +444,27 @@ export function BrowseSurface() {
         {isMoviesTab && !resultsView && (
           <div className="mt-[clamp(36px,3.4vw,52px)] flex flex-col gap-[clamp(40px,3.6vw,56px)]">
             <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />
-            {mostPurchased.isError && topRated.isError ? (
+            {trending.isError && topRated.isError ? (
               <ErrorState
                 className="px-gutter"
                 title={sx.suggestErrorTitle}
                 description={sx.suggestErrorBody}
                 onRetry={() => {
-                  void mostPurchased.refetch();
+                  void trending.refetch();
                   void topRated.refetch();
                 }}
               />
             ) : (
-              <>
-                <TrendingSearches movies={mostPurchased.data} isLoading={mostPurchased.isLoading} />
-                <CategoryChips
-                  kind="movies"
-                  genres={movieFacets.data?.genres}
-                  isLoading={movieFacets.isLoading}
-                />
-              </>
+              <TrendingSearches movies={trending.data} isLoading={trending.isLoading} />
             )}
-            <ContinueWatchingRail />
+            <BrowseCategoriesEntry />
+
             <PosterRail
               title={sx.popularTitle}
               subtitle={sx.popularSub}
               items={toMovieItems(topRated.data)}
               isLoading={topRated.isLoading}
               viewAllHref="/media/movies?tab=movies&sort=rating"
-            />
-            <PosterRail
-              title={t.browse.seriesRow}
-              subtitle={sx.seriesSub}
-              items={toSeriesItems(series.slice(0, 12))}
-              isLoading={seriesInfinite.isLoading}
-              viewAllHref={MEDIA_CHIP_HREF.series}
             />
           </div>
         )}
@@ -514,13 +473,6 @@ export function BrowseSurface() {
         {tab === "series" && !resultsView && (
           <div className="mt-[clamp(36px,3.4vw,52px)]">
             <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />
-            <div className={cn(recent.terms.length > 0 && "mt-[clamp(40px,3.6vw,56px)]")}>
-              <CategoryChips
-                kind="series"
-                genres={seriesFacets.data?.genres}
-                isLoading={seriesFacets.isLoading}
-              />
-            </div>
           </div>
         )}
 
@@ -555,7 +507,7 @@ export function BrowseSurface() {
                   items={movieItems}
                   query={moviesInfinite}
                   isStale={moviesAreStale}
-                  density={density}
+
                   emptyTitle={t.browse.noMoviesTitle}
                   emptyBody={t.browse.noMoviesBody}
                   emptyActions={emptyActions(Boolean(effectiveTerm))}
@@ -569,7 +521,7 @@ export function BrowseSurface() {
                   items={seriesItems}
                   query={seriesInfinite}
                   isStale={seriesAreStale}
-                  density={density}
+
                   emptyTitle={t.browse.noSeriesTitle}
                   emptyBody={t.browse.noSeriesBody}
                   emptyActions={emptyActions(Boolean(effectiveTerm))}
@@ -740,7 +692,7 @@ function CatalogResults({
   items,
   query,
   isStale,
-  density,
+
   emptyTitle,
   emptyBody,
   emptyActions,
@@ -752,7 +704,7 @@ function CatalogResults({
   items: BrowseItem[];
   query: InfiniteLike;
   isStale: boolean;
-  density: GridDensity;
+
   emptyTitle: string;
   emptyBody: string;
   emptyActions: ReactNode;
@@ -786,7 +738,7 @@ function CatalogResults({
         items={items}
         isLoading={query.isLoading}
         isStale={isStale}
-        density={density}
+
         footer={
           query.isFetchingNextPage ? <GridLoadingMore kind="poster" count={7} label={loadingMoreLabel} /> : null
         }

@@ -2,14 +2,13 @@
 
 import { useState, type ComponentType } from "react";
 import Link from "next/link";
-import { CheckCheck, CircleArrowUp, CircleCheck, CircleX, Megaphone, Tag as TagGlyph, Trash2 } from "lucide-react";
+import { CheckCheck, ChevronLeft, CircleArrowUp, CircleCheck, CircleX, Megaphone, Tag as TagGlyph } from "lucide-react";
 
 import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
 import { Artwork } from "@/components/system/Artwork";
-import { BellIcon, CrownIcon, InfoIcon, MediaIcon, ReceiptIcon, WalletIcon } from "@/components/system/icons";
+import { BellIcon, CrownIcon, MediaIcon, ReceiptIcon, WalletIcon } from "@/components/system/icons";
 import { Button } from "@/components/ui/button";
-import { AccountKicker, AccountLayout, SETTINGS_SECTION_IDS } from "@/components/views/AccountShell";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { clockTime, dayHeading, libraryText } from "@/lib/i18n/sections/library";
@@ -109,49 +108,32 @@ export interface NotificationsViewProps {
   isError: boolean;
   onRetry: () => void;
   onMarkAllRead: () => void | Promise<void>;
-  onClearAll: () => void | Promise<void>;
   /** Marks unread notifications read (await + cache invalidate handled by the page). */
   onNotificationClick: (notification: AppNotification) => void;
 }
 
-/**
- * The Notifications page (Notifications board): the account side menu, an
- * "Activity" kicker, the H1 with a crimson "3 new" pill, Mark all read
- * (tonal) and Clear all (quiet, red on hover), then the feed grouped by day
- * (Today / Yesterday / weekday + date — the incoming order is never
- * re-sorted, groups are cut where the day changes).
- */
+/** The notifications feed, grouped by day. */
 export function NotificationsView({
   notifications,
   isLoading,
   isError,
   onRetry,
   onMarkAllRead,
-  onClearAll,
   onNotificationClick,
 }: NotificationsViewProps) {
   const { t, language } = useLanguage();
   const lib = useSection(libraryText);
   const shell = useSection(shellText);
-  const [busy, setBusy] = useState<"markAllRead" | "clearAll" | null>(null);
+  const [busy, setBusy] = useState(false);
   const hasItems = !!notifications && notifications.length > 0;
   const unreadCount = notifications?.filter((n) => !n.isRead).length ?? 0;
 
   const handleMarkAllRead = async () => {
-    setBusy("markAllRead");
+    setBusy(true);
     try {
       await onMarkAllRead();
     } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleClearAll = async () => {
-    setBusy("clearAll");
-    try {
-      await onClearAll();
-    } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -165,10 +147,10 @@ export function NotificationsView({
   }
 
   return (
-    <AccountLayout current="notifications">
+    <section className="app-content-width max-w-[980px] py-6">
+      <Link href="/" aria-label={t.common.back} className="app-search-pill mb-3 grid size-11 place-items-center"><ChevronLeft size={22} /></Link>
       <div className="flex items-end justify-between gap-x-6 gap-y-4 max-desk:flex-col max-desk:items-start">
         <div className="min-w-0">
-          <AccountKicker>{t.notifications.eyebrow}</AccountKicker>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
             <h1 className="mt-1.5 text-title text-fg">{t.notifications.title}</h1>
             {!isLoading && !isError && unreadCount > 0 && (
@@ -180,7 +162,6 @@ export function NotificationsView({
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-base leading-6 text-fg-muted">{t.notifications.subtitle}</p>
         </div>
         {hasItems && !isError && (
           <div className="flex flex-wrap items-center gap-2">
@@ -189,24 +170,12 @@ export function NotificationsView({
               size="toolbar"
               className="pl-3 font-extrabold"
               onClick={handleMarkAllRead}
-              disabled={busy !== null || unreadCount === 0}
-              busy={busy === "markAllRead"}
+              disabled={busy || unreadCount === 0}
+              busy={busy}
               busyLabel={t.notifications.markAllRead}
             >
               <CheckCheck strokeWidth={1.75} />
               {t.notifications.markAllRead}
-            </Button>
-            <Button
-              variant="ghost"
-              size="toolbar"
-              className="px-3 text-fg-muted hover:bg-transparent hover:text-danger"
-              onClick={handleClearAll}
-              disabled={busy !== null}
-              busy={busy === "clearAll"}
-              busyLabel={t.notifications.clearAll}
-            >
-              <Trash2 strokeWidth={1.75} />
-              {t.notifications.clearAll}
             </Button>
           </div>
         )}
@@ -260,22 +229,7 @@ export function NotificationsView({
             ))}
           </div>
         )}
-
-        <p className="mt-8 flex items-start gap-2 px-4 text-[13px] leading-[18px] text-fg-faint">
-          <InfoIcon size={16} className="mt-px shrink-0" />
-          <span>
-            {lib.notificationsNote(
-              <Link
-                key="settings-link"
-                href={`/settings#${SETTINGS_SECTION_IDS.notifications}`}
-                className="mq-link rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-              >
-                {t.nav.settings}
-              </Link>,
-            )}
-          </span>
-        </p>
       </div>
-    </AccountLayout>
+    </section>
   );
 }

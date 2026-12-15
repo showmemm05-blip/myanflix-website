@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./app-design.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -129,7 +130,7 @@
   :root {
     --shell-bar-h: 60px;
     /* The floating dock: 64 tall + 20 off the bottom + 20 of air. */
-    --shell-dock-clear: calc(104px + env(safe-area-inset-bottom, 0px));
+    --shell-dock-clear: calc(90px + env(safe-area-inset-bottom, 0px));
   }
 }
 

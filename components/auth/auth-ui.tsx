@@ -2,7 +2,9 @@
 
 import { useState, type ComponentProps, type ReactNode, type SVGProps } from "react";
 
-import { AlertCircleIcon, CheckIcon } from "@/components/system/icons";
+import { ArrowLeftRight } from "lucide-react";
+import { AlertCircleIcon } from "@/components/system/icons";
+import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { authText, formatMyanmarPhone } from "@/lib/i18n/sections/auth";
 import { cn } from "@/lib/utils";
@@ -11,7 +13,7 @@ import { cn } from "@/lib/utils";
  * THE SIGN-IN KIT — the small pieces every step of /login, /register and
  * /forgot-password is built from (Login / LoginCode / Register /
  * ForgotPassword boards): the crimson step rail, the step heading, the
- * "+95 … · Change" number chip, the fields with show/hide, the six code
+ * phone number chip, the fields with show/hide, the six code
  * cells, the inline error line and the quiet text actions.
  */
 
@@ -105,7 +107,7 @@ export const BackIcon = (p: IconProps) => (
 
 /**
  * The crimson step rail: done and current segments are crimson, upcoming
- * ones 16% white. Labels: current white, done crimson text, upcoming faint.
+ * ones use the theme track color. Step names are read by screen readers.
  * `current` is 0-based.
  */
 export function StepRail({ label, steps, current }: { label: string; steps: string[]; current: number }) {
@@ -113,7 +115,7 @@ export function StepRail({ label, steps, current }: { label: string; steps: stri
   return (
     <ol
       aria-label={label}
-      className="m-0 grid list-none gap-2 p-0"
+      className="m-0 grid list-none gap-1.5 p-0"
       style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
     >
       {steps.map((step, index) => {
@@ -128,15 +130,6 @@ export function StepRail({ label, steps, current }: { label: string; steps: stri
                 index <= current ? "bg-crimson" : "bg-tonal",
               )}
             />
-            <span
-              aria-hidden
-              className={cn(
-                "text-overline mt-2 block truncate uppercase",
-                now ? "text-fg" : done ? "text-link" : "text-fg-faint",
-              )}
-            >
-              {step}
-            </span>
             <span className="sr-only">{done ? a.stepDone(step) : now ? a.stepCurrent(step) : step}</span>
           </li>
         );
@@ -149,9 +142,9 @@ export function StepRail({ label, steps, current }: { label: string; steps: stri
 
 /** The step's h1 (32–40px, 900). Burmese gets taller lines and no negative tracking. */
 export const STEP_TITLE_CLASS =
-  "mt-[22px] text-[clamp(32px,2.8vw,40px)] leading-[1.15] font-black tracking-[-0.03em] text-fg [:lang(my)_&]:leading-[1.45] [:lang(my)_&]:tracking-normal";
+  "text-[34px] leading-[38px] desk:text-[clamp(34px,2.8vw,40px)] desk:leading-[1.15] font-black tracking-[-0.03em] text-fg [:lang(my)_&]:leading-[1.45] [:lang(my)_&]:tracking-normal";
 export const STEP_SUBTITLE_CLASS =
-  "mt-2.5 text-[17px] leading-[26px] text-fg-muted [:lang(my)_&]:leading-[30px]";
+  "mt-2 text-base leading-6 text-fg-muted [:lang(my)_&]:leading-[30px]";
 
 export function StepHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
   return (
@@ -167,48 +160,42 @@ export function StepFootnote({ children }: { children: ReactNode }) {
   return <p className="mt-4 text-sm leading-[21px] text-fg-faint">{children}</p>;
 }
 
-/** The green-tick line under the number chip on the code steps. */
-export function DoneNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="mt-3.5 flex items-start gap-2 text-sm leading-5 text-fg-muted">
-      <CheckIcon size={18} className="mt-px shrink-0 text-money" />
-      <span>{children}</span>
-    </p>
-  );
-}
-
-/* ── The number chip ───────────────────────────────────────────────────── */
-
-/**
- * "+95 9 781 234 567 | Change" — which number this is all about, and the
- * way back to the phone step. The accessible name says the whole sentence
- * ("Signing in as … Change phone number").
- */
-export function PhoneChip({
-  phone,
-  label,
-  onChange,
-  disabled,
-}: {
+/** Identifies the current phone, with a change action on sign-in. */
+export function PhoneChip({ phone, label, onChange, disabled, wide = false }: {
   phone: string;
-  /** The full accessible name. */
-  label: string;
-  onChange: () => void;
+  label?: string;
+  onChange?: () => void;
   disabled?: boolean;
+  wide?: boolean;
 }) {
-  const a = useSection(authText);
+  const style = cn(
+    "inline-flex max-w-full items-center gap-2 rounded-[17px] bg-raised px-3 py-1 text-fg",
+    wide && "min-h-11 w-full rounded-xl px-4",
+  );
+  const number = (
+    <>
+      <PhoneIcon aria-hidden size={15} className="shrink-0 text-fg-faint" />
+      <span className={cn("nums min-w-0 wrap-anywhere text-[14px] leading-5 font-bold", wide && "flex-1")}>
+        {formatMyanmarPhone(phone)}
+      </span>
+    </>
+  );
+
+  if (!onChange) return <span className={cn(style, "min-h-8.5")}>{number}</span>;
+
   return (
     <button
       type="button"
       onClick={onChange}
       disabled={disabled}
       aria-label={label}
-      className="mt-[18px] inline-flex h-10 max-w-full cursor-pointer items-center gap-2.5 rounded-full border-0 bg-raised pr-3.5 pl-3 text-fg outline-none transition-colors duration-150 hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60"
+      className={cn("mq-press flex min-h-11 max-w-full cursor-pointer items-center rounded-xl text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60", wide && "w-full")}
     >
-      <PhoneIcon size={16} className="shrink-0 text-fg-faint" />
-      <span className="nums truncate text-[15px] leading-5 font-bold">{formatMyanmarPhone(phone)}</span>
-      <span aria-hidden className="h-4 w-px shrink-0 bg-hairline-strong" />
-      <span className="shrink-0 text-sm leading-5 font-extrabold text-link">{a.change}</span>
+      <span className={cn(style, "min-h-8.5", wide && "min-h-11")}>
+        {number}
+        {!wide && <span aria-hidden className="h-4 w-px shrink-0 bg-hairline-strong" />}
+        <ArrowLeftRight aria-hidden size={16} className={cn("shrink-0", wide ? "text-fg-faint" : "text-link")} />
+      </span>
     </button>
   );
 }
@@ -233,69 +220,65 @@ export function FieldLabel({ htmlFor, className, children }: { htmlFor: string; 
   );
 }
 
-export function FieldHelpText({ id, children }: { id?: string; children: ReactNode }) {
+export function FieldHelpText({ id, children, className }: { id?: string; children: ReactNode; className?: string }) {
   return (
-    <p id={id} className="mt-2 text-[13px] leading-[18px] text-fg-faint">
+    <p id={id} className={cn("mt-2 text-[13px] leading-[18px] text-fg-faint", className)}>
       {children}
     </p>
   );
 }
 
 const FIELD =
-  "block h-[52px] w-full min-w-0 rounded-[12px] border-0 bg-raised text-base text-fg outline-none transition-shadow duration-150 placeholder:text-fg-faint focus:shadow-[inset_0_0_0_1.5px_var(--mq-crimson)] aria-invalid:shadow-[inset_0_0_0_1.5px_var(--mq-danger)] disabled:cursor-not-allowed disabled:opacity-60";
+  "block w-full min-w-0 border bg-raised text-base leading-6 text-fg caret-crimson outline-none transition-[background-color,border-color] duration-150 placeholder:text-fg-faint aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-60";
+const GLASS_FIELD =
+  "min-h-12 rounded-[17px] border-hairline-strong bg-raised/85 focus:border-white/25 focus:bg-raised";
+const RECOVERY_FIELD = "min-h-14 rounded-2xl border-transparent focus:border-crimson";
 
-/* ── Phone field (fixed +95 prefix) ────────────────────────────────────── */
-
-export function PhoneInput({ className, ...props }: ComponentProps<"input">) {
+export function PhoneInput({ className, recovery = false, ...props }: ComponentProps<"input"> & { recovery?: boolean }) {
   return (
     <div className="relative mt-2">
-      <span aria-hidden className="nums pointer-events-none absolute top-[15px] left-4 text-base leading-[22px] font-extrabold text-fg">
-        +95
-      </span>
-      <span aria-hidden className="pointer-events-none absolute top-4 left-[60px] h-5 w-px bg-hairline-strong" />
+      {recovery && <PhoneIcon aria-hidden size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-fg-faint" />}
       <input
         type="tel"
         inputMode="tel"
         autoComplete="tel"
-        className={cn(FIELD, "nums pr-4 pl-[74px] tracking-[0.02em]", className)}
+        className={cn(FIELD, "nums px-4 tracking-[0.02em]", recovery ? [RECOVERY_FIELD, "pl-12"] : GLASS_FIELD, className)}
         {...props}
       />
     </div>
   );
 }
 
-/* ── Password field with show / hide ───────────────────────────────────── */
-
 export function PasswordInput({
   showLabel,
-  icon = "lock",
+  icon,
   className,
   ...props
 }: ComponentProps<"input"> & {
-  /** The show/hide button's name ("Show password"). */
   showLabel: string;
-  /** Lock for the password itself, shield for the confirmation. */
+  /** Recovery fields show a lock or confirmation shield. */
   icon?: "lock" | "shield";
 }) {
   const [visible, setVisible] = useState(false);
+  const { t } = useLanguage();
   const Icon = icon === "shield" ? ShieldCheckIcon : PadlockIcon;
   return (
     <div className="relative mt-2">
-      <Icon size={20} className="pointer-events-none absolute top-4 left-4 text-fg-faint" />
+      {icon && <Icon aria-hidden size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-fg-faint" />}
       <input
         {...props}
         type={visible ? "text" : "password"}
-        className={cn(FIELD, "pr-14 pl-12", className)}
+        className={cn(FIELD, "pr-14 pl-4", icon ? [RECOVERY_FIELD, "pl-12"] : GLASS_FIELD, className)}
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        aria-label={showLabel}
+        aria-label={visible ? t.profile.hidePassword : showLabel}
         aria-pressed={visible}
         disabled={props.disabled}
-        className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-transparent text-fg-muted outline-none transition-colors duration-150 hover:bg-tonal-faint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60"
+        className="absolute top-1/2 right-1.5 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-transparent text-fg-muted outline-none transition-colors duration-150 hover:bg-tonal-faint hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-link disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <EyeIcon size={20} slashed={visible} />
+        <EyeIcon aria-hidden size={20} slashed={visible} />
       </button>
     </div>
   );
@@ -318,7 +301,7 @@ export function CodeCells({
   const digits = value.slice(0, 6);
   const active = Math.min(digits.length, 5);
   return (
-    <div className={cn("group relative mt-2 h-16", className)}>
+    <div className={cn("group relative h-14", invalid && "app-auth-code-invalid", className)}>
       <div aria-hidden className="grid grid-cols-6 gap-2.5 max-desk:gap-2">
         {Array.from({ length: 6 }, (_, index) => {
           const ch = digits.charAt(index);
@@ -326,7 +309,7 @@ export function CodeCells({
             <span
               key={index}
               className={cn(
-                "nums flex h-16 items-center justify-center rounded-[12px] text-[28px] leading-[34px] font-extrabold text-fg transition-[box-shadow,background-color] duration-150",
+                "nums flex h-14 items-center justify-center rounded-[12px] text-[26px] leading-8 font-extrabold text-fg transition-[box-shadow,background-color] duration-150",
                 ch ? "bg-raised-hover" : "bg-raised",
                 invalid && ch && "shadow-[inset_0_0_0_1.5px_var(--mq-danger)]",
                 !invalid &&
@@ -353,27 +336,9 @@ export function CodeCells({
         inputMode="numeric"
         autoComplete="one-time-code"
         aria-invalid={invalid || undefined}
-        className="absolute inset-0 h-16 w-full cursor-text border-0 bg-transparent p-0 text-base text-transparent caret-transparent outline-none selection:bg-transparent disabled:cursor-not-allowed"
+        className="absolute inset-0 h-14 w-full cursor-text border-0 bg-transparent p-0 text-base text-transparent caret-transparent outline-none selection:bg-transparent disabled:cursor-not-allowed"
         {...inputProps}
       />
-    </div>
-  );
-}
-
-/** "Your text will look like this — MyanFlix: 482 913". */
-export function SmsSampleCard() {
-  const a = useSection(authText);
-  return (
-    <div className="mt-6 flex items-center gap-3 rounded-[12px] bg-surface py-3 pr-4 pl-3">
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-crimson-soft">
-        <MessageIcon size={20} className="text-link" />
-      </span>
-      <div className="min-w-0">
-        <div className="text-[12px] leading-4 font-bold text-fg-faint">{a.smsSampleLabel}</div>
-        <div className="nums mt-0.5 text-[17px] leading-6 font-extrabold tracking-[0.02em] text-fg" lang="en">
-          {a.smsSample}
-        </div>
-      </div>
     </div>
   );
 }
@@ -423,5 +388,5 @@ export function TextAction({
 }
 
 export function Hairline({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("mt-8 h-px bg-hairline", className)} />;
+  return <div aria-hidden className={cn("mt-7 h-px bg-hairline", className)} />;
 }

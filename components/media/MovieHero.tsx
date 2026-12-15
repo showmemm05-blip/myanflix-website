@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { ArrowUpRight } from "lucide-react";
+
 import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import {
   CheckIcon,
@@ -33,9 +35,10 @@ import { useSection } from "@/lib/i18n/sections/define";
 import { mediaText } from "@/lib/i18n/sections/media";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { localizedDescription } from "@/lib/localized-description";
+import { cn } from "@/lib/utils";
 import type { Movie } from "@/types/movie";
 import { HeroAnnouncer } from "./HeroAnnouncer";
-import { isRecent } from "./media-data";
+import { isNewMovie } from "./media-data";
 
 /**
  * THE MOVIES HUB HERO (Media.dc.html) — up to five featured movies behind
@@ -57,6 +60,7 @@ export function MovieHero({
   size = "hub",
   label,
   kicker,
+  recommendationsHref,
 }: {
   movies: Movie[];
   headingLevel?: "h1" | "h2";
@@ -65,6 +69,7 @@ export function MovieHero({
   label?: string;
   /** Replaces the NEW-based kicker (e.g. "Top pick in Drama"). */
   kicker?: string;
+  recommendationsHref?: string;
 }) {
   const { t, language } = useLanguage();
   const m = useSection(mediaText);
@@ -85,13 +90,26 @@ export function MovieHero({
 
   const premium = movie.accessType === "SUBSCRIPTION";
   const canWatch = !premium || isSubscribed;
-  const isNew = isRecent(movie.createdAt);
+  const isNew = isNewMovie(movie.createdAt);
   const runtime = formatDuration(movie.duration);
   // The synopsis in the site's language (the other one when that is missing).
   const description = localizedDescription(movie, language);
   const saved = isInWatchlist(movie.id);
   const query = params.toString();
   const here = query ? `${pathname}?${query}` : pathname;
+  const heroLabel = label ?? (recommendationsHref ? m.youMayLike : m.featuredMovies);
+  const pager = count > 1 ? (
+    <HeroPager
+      count={count}
+      index={safeIndex}
+      onSelect={setIndex}
+      onAdvance={() => setIndex((i) => (i + 1) % count)}
+      paused={subscribeOpen}
+      label={heroLabel}
+      className={recommendationsHref ? "app-hero-pill-pager relative" : undefined}
+      itemLabel={(i) => s.slideOf(picks[i].title, i + 1, count)}
+    />
+  ) : null;
 
   return (
     <>
@@ -102,22 +120,35 @@ export function MovieHero({
       >
         <HeroShell
           size={size}
-          imageUrl={movie.coverUrl ?? movie.posterUrl}
+          imageUrl={recommendationsHref ? movie.posterUrl ?? movie.coverUrl : movie.coverUrl ?? movie.posterUrl}
           seed={movie.title}
           artKey={movie.id}
-          label={label ?? m.featuredMovies}
+          label={heroLabel}
           carousel={count > 1}
+          className={recommendationsHref ? "max-desk:h-[min(640px,max(420px,68svh))] desk:[container-type:inline-size]" : undefined}
+          copyClassName={recommendationsHref ? cn("max-desk:bottom-5", pager && "desk:pb-[34px]") : undefined}
         >
-          <div>
-            <HeroTags>
+          {recommendationsHref && (
+            <Link href={`/movie/${movie.id}`} aria-label={m.moreAbout(movie.title)} className="app-recommend-art-link desk:hidden" />
+          )}
+          <div className="relative">
+            {recommendationsHref && (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 desk:w-[calc(100cqw-2*var(--mq-gutter))]">
+                <span className="text-base font-extrabold text-fg">{m.youMayLike}</span>
+                <Link href={recommendationsHref} className="app-search-pill flex min-h-9! items-center gap-1.5 px-3 text-sm font-bold text-fg">
+                  {s.seeAll}<ArrowUpRight size={14} aria-hidden />
+                </Link>
+              </div>
+            )}
+            {!recommendationsHref && <HeroTags>
               {isNew && <Tag kind="new">{s.newTag}</Tag>}
               {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
               <span className="text-sm leading-5 font-semibold text-fg-body">
                 {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
               </span>
-            </HeroTags>
+            </HeroTags>}
             <HeroTitle as={headingLevel} className={size === "detail" ? "text-[clamp(36px,3.8vw,56px)]" : undefined}>
-              {movie.title}
+              {recommendationsHref ? <Link href={`/movie/${movie.id}`}>{movie.title}</Link> : movie.title}
             </HeroTitle>
             <HeroMeta>
               {movie.rating > 0 && <Rating value={movie.rating} size="lg" />}
@@ -128,7 +159,7 @@ export function MovieHero({
             </HeroMeta>
             {size === "hub" && description && <HeroSynopsis>{description}</HeroSynopsis>}
           </div>
-          <HeroActions className={size === "detail" ? "mt-[22px]" : undefined}>
+          {!recommendationsHref && <HeroActions className={cn(size === "detail" && "mt-[22px]")}>
             {canWatch ? (
               <Link
                 href={`/player/${movie.id}`}
@@ -166,19 +197,10 @@ export function MovieHero({
             >
               <InfoIcon size={22} />
             </Link>
-          </HeroActions>
-          {count > 1 && (
-            <HeroPager
-              count={count}
-              index={safeIndex}
-              onSelect={setIndex}
-              onAdvance={() => setIndex((i) => (i + 1) % count)}
-              paused={subscribeOpen}
-              label={label ?? m.featuredMovies}
-              itemLabel={(i) => s.slideOf(picks[i].title, i + 1, count)}
-            />
-          )}
+          </HeroActions>}
+          {recommendationsHref && pager ? <div className="desk:hidden">{pager}</div> : pager}
         </HeroShell>
+        {recommendationsHref && pager && <div className="hidden desk:flow-root">{pager}</div>}
       </HeroAnnouncer>
       {isAuthenticated && <SubscribeDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />}
     </>

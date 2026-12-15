@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
+import { Brand } from "@/components/shared/Brand";
 import { Button } from "@/components/ui/button";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { OtpMethodButtons, type OtpChannel } from "@/components/auth/OtpChannelPicker";
@@ -12,7 +13,6 @@ import {
   BackIcon,
   ClockIcon,
   CodeCells,
-  DoneNote,
   FieldHelpText,
   FieldLabel,
   Hairline,
@@ -21,7 +21,6 @@ import {
   PhoneInput,
   RefreshIcon,
   SlidersIcon,
-  SmsSampleCard,
   STEP_SUBTITLE_CLASS,
   STEP_TITLE_CLASS,
   StepFootnote,
@@ -56,8 +55,8 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 
 /**
  * What the phone box hands to the form check and the server: spaces and
- * dashes dropped, and a number typed after the fixed "+95" without its 0
- * given the 0 back, so the server never mistakes "95…" for the country code
+ * dashes dropped, and a local number typed without its 0 given the 0 back,
+ * so the server never mistakes "95…" for the country code
  * (see normalizeTypedPhone).
  */
 export const compactPhone = (value: unknown) =>
@@ -359,12 +358,15 @@ export function PhoneAuthForm({
   const shownPhone = formatMyanmarPhone(phone);
   const chipLabel = isNewAccount ? a.chipCreating(shownPhone) : a.chipSigningIn(shownPhone);
   const chip = (
-    <PhoneChip
-      phone={phone}
-      label={chipLabel}
-      onChange={changePhone}
-      disabled={sendingChannel !== null}
-    />
+    <div className="mt-6">
+      <PhoneChip
+        phone={phone}
+        label={chipLabel}
+        onChange={changePhone}
+        disabled={sendingChannel !== null}
+        wide={step === "password"}
+      />
+    </div>
   );
   /** A server error shown under the current step's field (Google's has its own place). */
   const fieldServerError = error && !errorFromGoogle ? error : null;
@@ -382,14 +384,14 @@ export function PhoneAuthForm({
       <div key="phone" className="mq-rise">
         <StepHeading
           title={mode === "signUp" ? t.auth.registerTitle : t.auth.signInTitle}
-          subtitle={mode === "signUp" ? t.auth.registerSubtitle : t.auth.signInSubtitle}
+          subtitle={mode === "signUp" ? t.auth.registerSubtitle : a.signInPhoneHint}
         />
         <form onSubmit={phoneForm.handleSubmit(onSubmitPhone)} className="mt-8">
           <FieldLabel htmlFor="phone">{t.auth.phoneLabel}</FieldLabel>
           <PhoneInput
             id="phone"
-            placeholder={a.phonePlaceholder}
-            disabled={googleBusy || googlePopupOpen}
+            placeholder={t.auth.phonePlaceholder}
+            disabled={busy}
             aria-invalid={phoneError ? true : undefined}
             aria-describedby={phoneError ? "phone-err" : "phone-help"}
             {...phoneForm.register("phone", { setValueAs: compactPhone })}
@@ -397,7 +399,7 @@ export function PhoneAuthForm({
           {phoneError ? (
             <AuthError id="phone-err">{phoneError}</AuthError>
           ) : (
-            <FieldHelpText id="phone-help">{a.phoneHelp}</FieldHelpText>
+            <FieldHelpText id="phone-help" className="sr-only">{a.phoneHelp}</FieldHelpText>
           )}
           <Button
             type="submit"
@@ -406,7 +408,7 @@ export function PhoneAuthForm({
             disabled={busy}
             busy={phoneForm.formState.isSubmitting}
             busyLabel={a.checkingNumber}
-            className="mt-6"
+            className="mt-5"
           >
             {t.auth.continue}
           </Button>
@@ -419,7 +421,6 @@ export function PhoneAuthForm({
           onPopupChange={setGooglePopupOpen}
         />
         {error && errorFromGoogle && <AuthError id="google-err">{error}</AuthError>}
-        <StepFootnote>{mode === "signUp" ? a.signUpFootnote : a.signInFootnote}</StepFootnote>
       </div>
     );
   } else if (step === "password" && isNewAccount) {
@@ -429,19 +430,20 @@ export function PhoneAuthForm({
       validationMessage(a, errors.confirmPassword?.message) ?? fieldServerError;
     content = (
       <div key="create" className="mq-rise">
-        <StepHeading title={t.auth.registerTitle} subtitle={a.createSubtitle} />
+        <StepHeading title={a.signUpTitle} subtitle={a.createSubtitle} />
         {chip}
         <form
           onSubmit={(event) =>
             createPasswordForm.handleSubmit(onSubmitCreatePassword)(event)
           }
         >
-          <FieldLabel htmlFor="password" className="mt-6">
+          <FieldLabel htmlFor="password" className="mt-4">
             {t.auth.newPasswordLabel}
           </FieldLabel>
           <PasswordInput
             id="password"
             autoComplete="new-password"
+            placeholder={t.auth.newPasswordPlaceholder}
             showLabel={a.showNewPassword}
             aria-invalid={passwordError ? true : undefined}
             aria-describedby={passwordError ? "password-err" : "password-help"}
@@ -450,15 +452,15 @@ export function PhoneAuthForm({
           {passwordError ? (
             <AuthError id="password-err">{passwordError}</AuthError>
           ) : (
-            <FieldHelpText id="password-help">{a.passwordHelp}</FieldHelpText>
+            <FieldHelpText id="password-help" className="sr-only">{a.passwordHelp}</FieldHelpText>
           )}
-          <FieldLabel htmlFor="confirmPassword" className="mt-6">
+          <FieldLabel htmlFor="confirmPassword" className="mt-4">
             {t.auth.confirmPasswordLabel}
           </FieldLabel>
           <PasswordInput
             id="confirmPassword"
             autoComplete="new-password"
-            icon="shield"
+            placeholder={t.auth.confirmPasswordPlaceholder}
             showLabel={a.showConfirmPassword}
             aria-invalid={confirmError ? true : undefined}
             aria-describedby={confirmError ? "confirm-err" : undefined}
@@ -470,13 +472,14 @@ export function PhoneAuthForm({
             variant="commit"
             size="block"
             busy={isSubmitting}
-            busyLabel={t.auth.continue}
-            className="mt-6"
+            busyLabel={a.signUpAction}
+            className="mt-5"
           >
-            {t.auth.continue}
+            {a.signUpAction}
           </Button>
         </form>
-        <StepFootnote>{a.createFootnote}</StepFootnote>
+        <Hairline />
+        <StepFootnote>{a.signUpPasswordNote}</StepFootnote>
       </div>
     );
   } else if (step === "password") {
@@ -485,51 +488,43 @@ export function PhoneAuthForm({
       validationMessage(a, errors.password?.message) ?? fieldServerError;
     content = (
       <div key="password" className="mq-rise">
-        <StepHeading title={t.auth.signInTitle} subtitle={a.passwordSubtitle} />
+        <StepHeading title={a.passwordTitle} />
         {chip}
         <form
           onSubmit={(event) =>
             loginPasswordForm.handleSubmit(onSubmitLoginPassword)(event)
           }
         >
-          <div className="mt-6 flex items-end justify-between gap-3">
-            <FieldLabel htmlFor="password">{t.auth.passwordLabel}</FieldLabel>
-            {/* H-8: the way out for a forgotten password — the same code
-                service as sign-in, on its own page, number carried over. */}
-            <Link
-              href={
-                returnTo
-                  ? `/forgot-password?next=${encodeURIComponent(returnTo)}`
-                  : "/forgot-password"
-              }
-              onClick={() => handOffPhone(phone)}
-              className="mq-link shrink-0 rounded-[4px] text-sm leading-[18px] font-extrabold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-            >
-              {t.auth.forgotPassword}
-            </Link>
-          </div>
+          <FieldLabel htmlFor="password" className="mt-4">{t.auth.passwordLabel}</FieldLabel>
           <PasswordInput
             id="password"
             autoComplete="current-password"
-            placeholder={t.auth.passwordPlaceholder}
             showLabel={a.showPassword}
             aria-invalid={passwordError ? true : undefined}
             aria-describedby={passwordError ? "password-err" : undefined}
             {...loginPasswordForm.register("password")}
           />
           {passwordError && <AuthError id="password-err">{passwordError}</AuthError>}
+          <div className="mt-1 flex justify-end">
+            <Link
+              href={returnTo ? `/forgot-password?next=${encodeURIComponent(returnTo)}` : "/forgot-password"}
+              onClick={() => handOffPhone(phone)}
+              className="mq-link inline-flex min-h-11 items-center rounded-md text-sm font-extrabold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+            >
+              {t.auth.forgotPassword}
+            </Link>
+          </div>
           <Button
             type="submit"
             variant="commit"
             size="block"
             busy={isSubmitting}
             busyLabel={a.checkingPassword}
-            className="mt-6"
+            className="mt-2"
           >
             {t.auth.continue}
           </Button>
         </form>
-        <StepFootnote>{a.passwordFootnote}</StepFootnote>
       </div>
     );
   } else if (step === "method") {
@@ -545,7 +540,6 @@ export function PhoneAuthForm({
           {t.auth.otpMethodSubtitle}
         </p>
         {chip}
-        <DoneNote>{isNewAccount ? a.passwordChosen : a.passwordAccepted}</DoneNote>
         <OtpMethodButtons
           labelledBy="otp-method-title"
           describedBy="otp-method-subtitle"
@@ -561,9 +555,10 @@ export function PhoneAuthForm({
         <span aria-live="polite" className="sr-only">
           {sendingChannel ? t.auth.otpRequesting : ""}
         </span>
+        <Hairline />
         <TextAction
           tone="plain"
-          className="mt-4"
+          className="mt-3"
           locked={sendingChannel !== null}
           icon={<BackIcon size={18} />}
           onClick={() => {
@@ -583,10 +578,8 @@ export function PhoneAuthForm({
       <div key="code" className="mq-rise">
         <StepHeading title={a.codeTitle} subtitle={t.auth.otpRequested(shownPhone)} />
         {chip}
-        <DoneNote>{isNewAccount ? a.passwordChosen : a.passwordAccepted}</DoneNote>
-        <SmsSampleCard />
-        <form onSubmit={(event) => codeForm.handleSubmit(onSubmitCode)(event)}>
-          <FieldLabel htmlFor="code" className="mt-6">
+        <form className="mt-4" onSubmit={(event) => codeForm.handleSubmit(onSubmitCode)(event)}>
+          <FieldLabel htmlFor="code" className="sr-only">
             {a.codeLabel}
           </FieldLabel>
           <CodeCells
@@ -612,7 +605,7 @@ export function PhoneAuthForm({
           {codeError ? (
             <AuthError id="code-err">{codeError}</AuthError>
           ) : (
-            <FieldHelpText id="code-help">{a.codeHelp}</FieldHelpText>
+            <FieldHelpText id="code-help" className="sr-only">{a.codeHelp}</FieldHelpText>
           )}
           <Button
             type="submit"
@@ -620,16 +613,13 @@ export function PhoneAuthForm({
             size="block"
             busy={isSubmitting}
             busyLabel={a.verifying}
-            className="mt-6"
+            className="mt-5"
           >
-            {isNewAccount ? t.auth.verifyAndCreate : t.auth.verifyAndSignIn}
+            {a.verifyAction}
           </Button>
         </form>
         <Hairline />
-        <p className="mt-5 text-[15px] leading-[22px] font-bold text-fg">
-          {t.auth.otpChannelTitle}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-7 gap-y-1">
+        <div className="mt-3 flex flex-col items-start">
           {/* ONE button through all three states (wait · requesting · ready),
               kept focusable while locked, so keyboard focus never drops to
               the page when the countdown starts or ends. The countdown
@@ -675,16 +665,19 @@ export function PhoneAuthForm({
 
   return (
     <div>
-      <StepRail
-        label={signingUp ? a.stepsSignUp : a.stepsSignIn}
-        current={stepIndex}
-        steps={[
-          t.auth.stepPhone,
-          t.auth.stepPassword,
-          t.auth.stepCode,
-          t.auth.stepVerify,
-        ]}
-      />
+      <Brand href={null} className="mb-8 gap-2 [&>span:first-child]:h-6 [&>span:first-child]:w-1.5 desk:hidden" wordmarkClassName="max-desk:text-[22px] max-desk:leading-7" />
+      {stepIndex >= 2 && <div className="mb-4 w-[120px]">
+        <StepRail
+          label={signingUp ? a.stepsSignUp : a.stepsSignIn}
+          current={stepIndex}
+          steps={[
+            t.auth.stepPhone,
+            t.auth.stepPassword,
+            t.auth.stepCode,
+            t.auth.stepVerify,
+          ]}
+        />
+      </div>}
       {content}
     </div>
   );

@@ -23,12 +23,13 @@ export function isActiveHref(pathname: string, href: string): boolean {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** The three Marquee tabs (top-bar nav on desktop, the dock on phones). */
-export type ShellTab = "home" | "media" | "wallet";
+/** Shared destinations for the desktop header and phone dock. */
+export type ShellTab = "home" | "media" | "lottery" | "wallet";
 
 export const SHELL_TAB_HREF: Record<ShellTab, string> = {
   home: "/",
   media: "/media",
+  lottery: "/lottery",
   wallet: "/wallet",
 };
 
@@ -44,8 +45,20 @@ const under = (pathname: string, ...roots: string[]) => roots.some((root) => isA
 export function activeShellTab(pathname: string): ShellTab | null {
   if (pathname === "/") return "home";
   if (under(pathname, "/media", "/search", "/movie", "/movies", "/series", "/books")) return "media";
+  if (under(pathname, "/lottery")) return "lottery";
   if (under(pathname, "/wallet", "/transactions")) return "wallet";
   return null;
+}
+
+/** On phones, these screens render their own header and Back control. */
+export function hasPhoneScreenHeader(pathname: string): boolean {
+  return under(pathname, "/profile", "/watchlist", "/watch-history", "/notifications", "/transactions", "/media/movies/recommended", "/media/categories") ||
+    /^\/(movie|series|books)\/[^/]+$/.test(pathname) ||
+    (pathname !== "/lottery" && under(pathname, "/lottery"));
+}
+
+export function hasPhoneDock(pathname: string): boolean {
+  return activeShellTab(pathname) !== null && !hasPhoneScreenHeader(pathname);
 }
 
 /** Routes that render without any shell chrome (the full-screen player). */

@@ -50,7 +50,6 @@ import {
   DetailsPanel,
   TitleNotFound,
   TitleSkeleton,
-  UpsellPanel,
   type CastPerson,
   type DetailFact,
 } from "../_detail/DetailPanels";
@@ -321,14 +320,7 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
         <DetailColumns
           className="mt-3"
           asideLabel={s.aboutFilm}
-          aside={
-            <>
-              <DetailsPanel facts={facts} />
-              {!isGuest && !isAuthLoading && !hasAccess && (
-                <UpsellPanel title={movie.title} onSeePlans={() => setSubscribeOpen(true)} />
-              )}
-            </>
-          }
+          aside={<DetailsPanel facts={facts} />}
         >
           <CommentsSection movieId={movie.id} className="max-w-[820px]" />
         </DetailColumns>

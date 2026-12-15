@@ -4,12 +4,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { ChevronDownIcon, ChevronUpIcon } from "@/components/system/icons";
+import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { isActiveHref } from "@/components/system/nav";
 import { useLanguage } from "@/lib/context/language-context";
-import { useSection } from "@/lib/i18n/sections/define";
-import { shellText } from "@/lib/i18n/sections/shell";
-import { cn } from "@/lib/utils";
 
 /**
  * THE MEDIA CHIP STRIP (SHELL.md §4) — 52px, inside the sticky top-bar
@@ -28,7 +25,7 @@ import { cn } from "@/lib/utils";
 export type MediaChip = "movies" | "series" | "books" | "categories" | "music";
 
 export const MEDIA_CHIP_HREF: Record<MediaChip, string> = {
-  movies: "/media",
+  movies: "/media/movies",
   // `tab=series` is the spelling the catalog writes back to the address bar,
   // so the chip stays selected after the catalog's own URL sync.
   series: "/media/movies?tab=series",
@@ -105,58 +102,21 @@ function StripFromUrl() {
 
 function Strip({ pathname, params }: { pathname: string; params: URLSearchParams | null }) {
   const { t } = useLanguage();
-  const s = useSection(shellText);
+  if (pathname === "/media" && !params?.size) return null;
   const active = activeMediaChip(pathname, params);
   const categoriesHref = categoriesChipHref(pathname, params);
 
-  const chip = (key: MediaChip) =>
-    cn(
-      "mq-snap inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
-      key === active ? "bg-play font-extrabold text-ink hover:text-ink" : "on-art font-bold text-fg hover:bg-white/24 hover:text-fg",
-    );
-  const current = (key: MediaChip) => (key === active ? ("page" as const) : undefined);
-
   return (
-    <nav
-      aria-label={s.mediaSections}
-      className="mq-rail flex h-[52px] items-center gap-2 overflow-x-auto px-gutter pb-2"
-    >
-      <Link href={MEDIA_CHIP_HREF.movies} aria-current={current("movies")} className={chip("movies")}>
-        {t.nav.movies}
+    <div className="mx-auto flex h-[52px] w-full max-w-[1512px] items-center justify-between px-gutter pb-1.5">
+      <Link href="/media" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center">
+        <ChevronLeft size={22} aria-hidden />
       </Link>
-      <Link href={MEDIA_CHIP_HREF.series} aria-current={current("series")} className={chip("series")}>
-        {t.nav.series}
-      </Link>
-      <Link href={MEDIA_CHIP_HREF.books} aria-current={current("books")} className={chip("books")}>
-        {t.search.books}
-      </Link>
-      <Link
-        href={categoriesHref}
-        // Opening the pop-up over the same page keeps the page where it was.
-        scroll={categoriesHref.startsWith(`${pathname}?`) ? false : undefined}
-        aria-current={current("categories")}
-        className={cn(chip("categories"), "gap-1.5 pr-3")}
-      >
-        {t.nav.categories}
-        {active === "categories" ? <ChevronUpIcon size={14} /> : <ChevronDownIcon size={14} />}
-      </Link>
-      <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-white/24" />
-      <Link
-        href={MEDIA_CHIP_HREF.music}
-        aria-current={current("music")}
-        aria-label={active === "music" ? undefined : s.musicSoon}
-        className={cn(chip("music"), "gap-2 pr-2.5")}
-      >
-        {t.search.music}
-        <span
-          className={cn(
-            "h-[18px] rounded-[9px] px-1.5 text-[10px] leading-[18px] font-extrabold tracking-[0.06em] [&:lang(my)]:tracking-normal",
-            active === "music" ? "bg-ink/12" : "bg-white/18",
-          )}
-        >
-          {s.soon}
-        </span>
-      </Link>
-    </nav>
+      {active !== "music" && (
+        <Link href={categoriesHref} scroll={false} aria-label={t.nav.categories} aria-current={active === "categories" ? "page" : undefined}
+          className="app-search-pill flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-bold">
+          <LayoutGrid size={19} aria-hidden /><span className="max-desk:sr-only">{t.nav.categories}</span>
+        </Link>
+      )}
+    </div>
   );
 }

@@ -10,6 +10,7 @@ import { defineSection } from "./define";
  */
 export const shellText = defineSection({
   en: {
+    lottery: "Lottery",
     skipToContent: "Skip to content",
     homeLink: "MyanFlix home",
     mainNav: "Main",
@@ -57,6 +58,7 @@ export const shellText = defineSection({
     errorBody: "Check your connection and try again.",
   },
   mm: {
+    lottery: "ထီ",
     skipToContent: "အကြောင်းအရာသို့ ကျော်သွားရန်",
     homeLink: "MyanFlix ပင်မစာမျက်နှာ",
     mainNav: "ပင်မ လမ်းညွှန်",

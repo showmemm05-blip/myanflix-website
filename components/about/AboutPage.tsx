@@ -5,25 +5,7 @@ import { TMDB_CREDIT_SENTENCE } from "@/lib/credits/tmdb";
 import { aboutText } from "@/lib/i18n/sections/about";
 import { useSection } from "@/lib/i18n/sections/define";
 
-/**
- * THE ABOUT PAGE (About board, docs/movie-details-tmdb-2026-11-06).
- *
- * A short, calm page in the Privacy page's manner: the MyanFlix lockup and
- * one line saying what the site is, then "Movie information" — the credit
- * TMDB's terms ask for, because staff fill movie and series details from
- * TMDB in the admin.
- *
- *  - The sentence is TMDB's own wording, so it stays in English in both
- *    site languages (`lang="en"`, so a screen reader reads it as English on
- *    the Burmese site too).
- *  - The logo is optional (`tmdbLogoSrc`, null while the file is not in
- *    public/credits): with it, logo then sentence; without it, the sentence
- *    alone, which already names TMDB. Either way the page is complete.
- *  - TMDB asks that their logo be less prominent than our own mark: it is
- *    held inside 96 × 32px, smaller than the lockup above it.
- *
- * The shell adds the top bar, the footer (which links here) and the dock.
- */
+/** MyanFlix and the movie information credit shown in the app. */
 export function AboutPage({ tmdbLogoSrc }: { tmdbLogoSrc: string | null }) {
   const a = useSection(aboutText);
 
@@ -39,9 +21,6 @@ export function AboutPage({ tmdbLogoSrc }: { tmdbLogoSrc: string | null }) {
                 <Brand size="lg" href={null} />
               </span>
             </h1>
-            <p className="mt-4 max-w-[60ch] text-[17px] leading-[27px] text-fg-muted [:lang(my)_&]:leading-[31px]">
-              {a.tagline}
-            </p>
           </header>
 
           <section

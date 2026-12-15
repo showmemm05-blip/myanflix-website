@@ -210,9 +210,7 @@ function sanitizeSettings(raw: unknown): ReaderSettingsV2 {
       typeof r.showChapterTitle === "boolean"
         ? r.showChapterTitle
         : d.showChapterTitle,
-    textPageMode: isOneOf(r.textPageMode, ["scroll", "paginated"] as const)
-      ? r.textPageMode
-      : d.textPageMode,
+    textPageMode: d.textPageMode,
     brightness:
       typeof r.brightness === "number" && Number.isFinite(r.brightness)
         ? clampBrightness(r.brightness)

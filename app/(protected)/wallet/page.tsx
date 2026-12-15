@@ -7,6 +7,7 @@ import { WalletView } from "@/components/views/WalletView";
 import type { DepositStep } from "@/components/wallet/DepositDialog";
 import type { WithdrawResult } from "@/components/wallet/WithdrawDialog";
 import type { MethodTileOption } from "@/components/wallet/MethodTileGrid";
+import { hasPendingWalletIntent } from "@/services/api/walletIntent";
 import { paymentService } from "@/services/api/paymentService";
 import { paymentAccountService } from "@/services/api/paymentAccountService";
 import { ApiError } from "@/services/api/apiClient";
@@ -17,6 +18,7 @@ import {
 } from "@/services/api/withdrawalCodeService";
 import { authErrorMessage } from "@/lib/auth/auth-errors";
 import { formatKyat } from "@/lib/currency";
+import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { walletText } from "@/lib/i18n/sections/wallet";
@@ -40,6 +42,7 @@ export default function WalletPage() {
 }
 
 function WalletPageInner() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -134,6 +137,12 @@ function WalletPageInner() {
     queryFn: () => paymentService.getMyDeposits({ limit: 5 }),
   });
 
+  // Pending deposits are requests and appear in the ledger after approval.
+  const { data: pendingDeposits } = useQuery({
+    queryKey: ["deposits", "mine", "pending"],
+    queryFn: () => paymentService.getMyDeposits({ limit: 3, status: "PENDING" }),
+  });
+
   const { data: paymentAccounts, isLoading: isAccountsLoading } = useQuery({
     queryKey: ["payment-accounts"],
     queryFn: () => paymentAccountService.getAccounts(),
@@ -142,13 +151,6 @@ function WalletPageInner() {
     // a minute ago must not be offered from the 60 s app-wide cache. The
     // realtime listener's socket event covers the dialog while it is open.
     staleTime: 0,
-  });
-
-  // The same list (same key, shared cache) for the "Ways to deposit" panel —
-  // fetched with the page, so the panel can show which methods are open.
-  const { data: depositWayAccounts, isLoading: isDepositWaysLoading } = useQuery({
-    queryKey: ["payment-accounts"],
-    queryFn: () => paymentAccountService.getAccounts(),
   });
 
   // Also powers the withdrawal form's "Account Type" picker and the deposit/
@@ -178,16 +180,10 @@ function WalletPageInner() {
   });
   const onHold = pendingWithdrawals
     ? {
-        amount: pendingWithdrawals.items.reduce((sum, item) => sum + item.amount, 0),
+        amount: pendingWithdrawals.items.reduce((sum, item) => sum + Number(item.amount), 0),
         count: pendingWithdrawals.total ?? pendingWithdrawals.items.length,
       }
     : null;
-
-  // The right column's "Withdrawal code" card.
-  const { data: withdrawalCodeStatus } = useQuery({
-    queryKey: WITHDRAWAL_CODE_STATUS_KEY,
-    queryFn: () => withdrawalCodeService.getStatus(),
-  });
 
   const { data: financeSettings } = useQuery({
     queryKey: ["finance-settings"],
@@ -223,27 +219,6 @@ function WalletPageInner() {
   }, [paymentAccounts]);
 
   const methodTypes = Array.from(accountsByType.keys()).map(methodOption);
-
-  const depositWays = useMemo(() => {
-    const map = new Map<string, PaymentAccount[]>();
-    for (const account of depositWayAccounts ?? []) {
-      const list = map.get(account.type) ?? [];
-      list.push(account);
-      map.set(account.type, list);
-    }
-    return Array.from(map.entries()).map(([type, accounts]) => {
-      const match = paymentAccountTypes?.find((t) => t.value === type);
-      return {
-        method: {
-          type,
-          label: match?.label ?? type,
-          logoUrl: match?.logoUrl ?? null,
-          isBank: Boolean(match?.requiresBankName),
-        },
-        accounts,
-      };
-    });
-  }, [depositWayAccounts, paymentAccountTypes]);
 
   // Both of these fall back to "the first available option" whenever
   // nothing has been explicitly selected yet (or the selection no longer
@@ -377,7 +352,8 @@ function WalletPageInner() {
       );
       return;
     }
-    if (withdrawAmountNumber > availableBalance) {
+    if (withdrawAmountNumber > availableBalance &&
+        !(await hasPendingWalletIntent(user?.id, "withdrawal").catch(() => false))) {
       setWithdrawError(t.wallet.errInsufficient);
       return;
     }
@@ -412,7 +388,7 @@ function WalletPageInner() {
   const submitWithdrawal = async (withdrawalCode: string) => {
     setIsWithdrawing(true);
     try {
-      await paymentService.requestWithdrawal({
+      const receipt = await paymentService.requestWithdrawal(user?.id, {
         amount: withdrawAmountNumber,
         accountType: withdrawAccountType ?? "",
         accountName: withdrawAccountName.trim(),
@@ -430,7 +406,7 @@ function WalletPageInner() {
         amount: withdrawAmountNumber,
         destinationLabel: withdrawDestinationLabel,
         accountNumber: withdrawAccountNumber.trim(),
-        balanceAfter: Math.max(0, availableBalance - withdrawAmountNumber),
+        balanceAfter: receipt.balanceAfter,
       });
       setWithdrawPhase("done");
       resetWithdrawForm();
@@ -458,6 +434,7 @@ function WalletPageInner() {
       isTxnError={isTxnError}
       onRetryTransactions={() => refetchTransactions()}
       deposits={deposits?.items}
+      pendingDeposits={pendingDeposits?.items}
       isDepositsLoading={isDepositsLoading}
       isDepositsError={isDepositsError}
       onRetryDeposits={() => refetchDeposits()}
@@ -466,16 +443,6 @@ function WalletPageInner() {
       isWithdrawalsError={isWithdrawalsError}
       onRetryWithdrawals={() => refetchWithdrawals()}
       onHold={onHold}
-      depositWays={depositWays}
-      isDepositWaysLoading={isDepositWaysLoading}
-      onDepositWith={(type) => {
-        setSelectedType(type);
-        setAccountId(null);
-        setAmountError(null);
-        setDepositStep(1);
-        setDepositOpen(true);
-      }}
-      withdrawalCodeStatus={withdrawalCodeStatus}
       paymentAccountTypes={paymentAccountTypes}
       financeSettings={financeSettings}
       depositOpen={isDepositOpen}

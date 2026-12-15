@@ -89,6 +89,14 @@ export const movieService = {
     return { ...res, items: res.items.map(mapMovie) };
   },
 
+  async getRecommendations(page: number, limit: number, options: RequestSignalOptions = {}): Promise<PaginatedResponse<Movie>> {
+    const result = await apiClient.get<PaginatedResponse<BackendMovie>>("/movies/recommendations", {
+      ...options,
+      params: { page, limit },
+    });
+    return { ...result, items: result.items.map(mapMovie) };
+  },
+
   /** DB-derived filter options over the public catalog — what makes the sheet's auto-hide honest. */
   getFacets(options: RequestSignalOptions = {}): Promise<MovieFacets> {
     return apiClient.get<MovieFacets>("/movies/facets", options);

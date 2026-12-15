@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Film, Tv } from "lucide-react";
+import { ChevronDown, ChevronLeft, Film, LayoutGrid, Tv, X } from "lucide-react";
 
 import type { ActivePill } from "@/components/browse/ActiveFilterPills";
 import { FilterSheet, type FilterSheetFacets } from "@/components/filters/FilterSheet";
@@ -16,7 +16,7 @@ import {
   countActiveFilters,
   type FilterState,
 } from "@/components/filters/filter-types";
-import { CardGrid, ChevronRightIcon, CloseIcon, GridLoadingMore, SegmentedControl } from "@/components/system";
+import { Artwork, CardGrid, GridLoadingMore, SegmentedControl } from "@/components/system";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,51 +32,35 @@ import { cn } from "@/lib/utils";
 import { movieService } from "@/services/api/movieService";
 import type { Movie, MovieQuery, MovieSortOption } from "@/types/movie";
 import type { SeriesListItem, SeriesQuery, SeriesSortOption } from "@/types/series";
-import { AppliedFilters, FilterButton, InfiniteSentinel, SortSelect } from "./CatalogParts";
+import { AppliedFilters, FilterButton, InfiniteSentinel } from "./CatalogParts";
 import { CategoriesOverlay, type CategoryPick } from "./CategoriesOverlay";
 import { categoryKindFromParam, hubHref, useCatalogCategories, type MediaKind } from "./media-data";
 import { MovieCard, SeriesCard } from "./MovieCard";
-import { MovieHero } from "./MovieHero";
-import { SeriesHero } from "./SeriesHero";
 
 const MOVIE_SORTS: MovieSortOption[] = ["recentlyAdded", "newest", "oldest", "rating", "title", "mostViewed", "mostPurchased"];
 const SERIES_SORTS: SeriesSortOption[] = ["recentlyAdded", "newest", "oldest", "title"];
 
-/**
- * ONE GENRE OR CATEGORY, OPENED (MediaGenre.dc.html) — /media/genre.
- *
- *   ?type=movies|series & genre=Drama
- *   ?type=movies|series & category=<id> & name=<category name>
- *
- * A shorter hero with the top pick, then a round close button (back to the
- * hub), the small "Genre" / "Category" label, the name as the page title and
- * a "Change" link that reopens the Categories overlay. A Movies | Series
- * switch, the sort chip, "Sort & filter", a live count, removable pills and
- * the infinite poster grid.
- *
- * Movies and series are both matched by the server (genre / categoryId), so
- * the count is the real total from the first page.
- *
- * The sort and filters here are this view's own (they are not written into
- * the address and do not touch the hubs' saved filters).
- *
- * Only the kind on screen is asked for: a movie pick never loads series (and
- * the other way round) — see MoviesFeed / SeriesFeed below.
- */
+/** A shareable result set for one Categories selection. */
 export function GenreView() {
   const params = useSearchParams();
   const kind: MediaKind = params.get("type") === "series" ? "series" : "movies";
   const genre = params.get("genre")?.trim() || null;
   const categoryId = params.get("category")?.trim() || null;
   const nameParam = params.get("name")?.trim() || null;
+  const movieType = kind === "movies" ? params.get("movieType")?.trim() || null : null;
+  const languagePick = params.get("language")?.trim() || null;
+  const fromBrowse = params.get("from") === "browse" && Boolean(categoryId);
   // Remount on a new pick or kind, so sort and filters start clean.
   return (
     <GenreViewInner
-      key={`${kind}|${genre ?? ""}|${categoryId ?? ""}`}
+      key={`${kind}|${genre ?? ""}|${categoryId ?? ""}|${movieType ?? ""}|${languagePick ?? ""}`}
       kind={kind}
       genre={genre}
       categoryId={categoryId}
       nameParam={nameParam}
+      movieType={movieType}
+      languagePick={languagePick}
+      fromBrowse={fromBrowse}
     />
   );
 }
@@ -86,11 +70,17 @@ function GenreViewInner({
   genre,
   categoryId,
   nameParam,
+  movieType,
+  languagePick,
+  fromBrowse,
 }: {
   kind: MediaKind;
   genre: string | null;
   categoryId: string | null;
   nameParam: string | null;
+  movieType: string | null;
+  languagePick: string | null;
+  fromBrowse: boolean;
 }) {
   const { t } = useLanguage();
   const m = useSection(mediaText);
@@ -107,22 +97,23 @@ function GenreViewInner({
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  // The Media chip strip's Categories chip opens the overlay over this page
-  // by adding `?categories=<type>`; the "Change" link opens it directly.
+  // Keep legacy URLs that open the sheet directly working.
   const overlayParam = params.get("categories");
   const closeOverlay = () => {
     setOverlayOpen(false);
     if (overlayParam === null) return;
     const qs = new URLSearchParams(params.toString());
     qs.delete("categories");
-    router.replace(`${pathname}?${qs.toString()}`, { scroll: false });
+    router.replace(qs.size ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
   const categories = useCatalogCategories(isAuthenticated && Boolean(categoryId));
   const categoryName = categoryId ? categories.data?.find((c) => c.id === categoryId)?.name ?? nameParam : null;
-  const pickName = genre ?? categoryName ?? m.unknownPick;
-  const pickKind = genre ? m.genre : m.category;
-  const current: CategoryPick = genre ? `genre:${genre}` : categoryId ? `category:${categoryId}` : "all";
+  const typeName = movieType ? mt.movies(mediaTypeName(mt, movieType)) : null;
+  const allName = kind === "series" ? m.allSeries : m.allMovies;
+  const pickName = genre ?? categoryName ?? typeName ?? languagePick ?? allName;
+  const current: CategoryPick = genre ? `genre:${genre}` : categoryId ? `category:${categoryId}`
+    : movieType ? `type:${movieType}` : languagePick ? `language:${languagePick}` : "all";
 
   const sortLabels: Record<MovieSortOption, string> = {
     relevance: t.filters.sortRelevance,
@@ -142,10 +133,10 @@ function GenreViewInner({
     () => ({
       genres: genre ? [genre] : filters.genres.length > 0 ? filters.genres : undefined,
       categoryId: categoryId ?? undefined,
-      languages: filters.languages.length > 0 ? filters.languages : undefined,
+      languages: languagePick ? [languagePick] : filters.languages.length > 0 ? filters.languages : undefined,
       actorIds: filters.actors.length > 0 ? filters.actors.map((a) => a.id) : undefined,
       directors: filters.directors.length > 0 ? filters.directors : undefined,
-      countries: filters.countries.length > 0 ? filters.countries : undefined,
+      countries: movieType ? [movieType] : filters.countries.length > 0 ? filters.countries : undefined,
       ageRatings: filters.ageRatings.length > 0 ? filters.ageRatings : undefined,
       yearFrom: filters.yearFrom,
       yearTo: filters.yearTo,
@@ -157,27 +148,30 @@ function GenreViewInner({
       sort: filters.sort !== DEFAULT_MOVIE_SORT ? filters.sort : undefined,
       limit: 30,
     }),
-    [genre, categoryId, filters],
+    [genre, categoryId, languagePick, movieType, filters],
   );
   const seriesQuery: SeriesQuery = useMemo(
     () => ({
       genres: genre ? [genre] : filters.genres.length > 0 ? filters.genres : undefined,
       categoryId: categoryId ?? undefined,
-      languages: filters.languages.length > 0 ? filters.languages : undefined,
+      languages: languagePick ? [languagePick] : filters.languages.length > 0 ? filters.languages : undefined,
       yearFrom: filters.yearFrom,
       yearTo: filters.yearTo,
       accessType: filters.accessType,
       sort: filters.sort !== DEFAULT_SERIES_SORT ? (filters.sort as SeriesSortOption) : undefined,
       limit: 30,
     }),
-    [genre, categoryId, filters],
+    [genre, categoryId, languagePick, filters],
   );
 
-  const topPick = useQuery({
-    queryKey: ["media", "genre-top", genre, categoryId],
-    queryFn: async () =>
-      (await movieService.getMovies({ genres: genre ? [genre] : undefined, categoryId: categoryId ?? undefined, sort: "rating", limit: 1 })).items,
-    enabled: kind === "movies",
+  const categoryArt = useQuery({
+    queryKey: ["media", "category-art", "movies", { categoryId }],
+    queryFn: async ({ signal }) => {
+      const page = await movieService.getMovies({ categoryId: categoryId ?? undefined, limit: 1 }, { signal });
+      return { total: page.total, picture: page.items[0]?.coverUrl ?? page.items[0]?.posterUrl };
+    },
+    enabled: fromBrowse,
+    staleTime: 60_000,
   });
 
   // ── Filters: count, pills ──────────────────────────────────────────
@@ -185,7 +179,12 @@ function GenreViewInner({
     kind === "series"
       ? { ...DEFAULT_FILTERS, sort: filters.sort, genres: filters.genres, languages: filters.languages, yearFrom: filters.yearFrom, yearTo: filters.yearTo, accessType: filters.accessType }
       : filters;
-  const activeCount = countActiveFilters({ ...visibleFilters, genres: genre ? [] : visibleFilters.genres });
+  const activeCount = countActiveFilters({
+    ...visibleFilters,
+    genres: genre ? [] : visibleFilters.genres,
+    languages: languagePick ? [] : visibleFilters.languages,
+    countries: movieType ? [] : visibleFilters.countries,
+  });
   const update = useCallback((next: Partial<FilterState>) => setFilters((prev) => ({ ...prev, ...next })), []);
   const clearFilters = useCallback(
     () => setFilters({ ...DEFAULT_FILTERS, sort: defaultSort as MovieSortOption }),
@@ -204,10 +203,10 @@ function GenreViewInner({
     }
   };
   if (!genre) pushList("genre", visibleFilters.genres, "genres");
-  pushList("language", visibleFilters.languages, "languages");
+  if (!languagePick) pushList("language", visibleFilters.languages, "languages");
   pushList("director", visibleFilters.directors, "directors");
   // The movie TYPE ("Korean movies"), kept in the API's `country` field.
-  pushList("country", visibleFilters.countries, "countries", (value) => mt.movies(mediaTypeName(mt, value)));
+  if (!movieType) pushList("country", visibleFilters.countries, "countries", (value) => mt.movies(mediaTypeName(mt, value)));
   for (const actor of visibleFilters.actors) {
     pills.push({ key: `actor:${actor.id}`, label: actor.name, onRemove: () => update({ actors: filters.actors.filter((a) => a.id !== actor.id) }) });
   }
@@ -251,6 +250,7 @@ function GenreViewInner({
     qs.set("type", next);
     router.replace(`${pathname}?${qs.toString()}`, { scroll: false });
   };
+  const backHref = fromBrowse ? "/media/categories" : kind === "series" ? hubHref(kind) : "/media/movies";
   const browseAll = kind === "series" ? m.browseAllSeries : m.browseAllMovies;
   const EmptyIcon = kind === "series" ? Tv : Film;
   const noun = kind === "series" ? m.seriesCount : m.movieCount;
@@ -271,6 +271,8 @@ function GenreViewInner({
           ...facetData,
           // The genre is the page itself when a genre is open.
           genres: genre ? [] : facetData.genres,
+          languages: languagePick ? [] : facetData.languages,
+          countries: movieType ? [] : facetData.countries,
         }
       : undefined;
     const handleSheetChange = (next: Partial<FilterState>) => {
@@ -288,82 +290,40 @@ function GenreViewInner({
       update(patch);
     };
 
-    const heroMovies = kind === "movies" ? topPick.data ?? [] : [];
-    const heroSeries = kind === "series" ? series.slice(0, 1) : [];
-    const showHero = !narrowed && (heroMovies.length > 0 || heroSeries.length > 0);
-    const endReached = countReady && !infinite.hasNextPage && itemCount > 0;
-    // The top pick's title is an h2, so when it shows, the page's h1 (the
-    // pick's name) comes first for screen readers and the visible name under
-    // the hero becomes an h2 that labels its section.
-    const PickHeading = showHero ? "h2" : "h1";
-
     return (
-      <div className="mq-rise">
-        {showHero && (
-          <h1 className="sr-only">
-            {pickKind}: {pickName}
-          </h1>
-        )}
-        {showHero &&
-          (kind === "movies" ? (
-            <MovieHero movies={heroMovies} size="detail" headingLevel="h2" label={m.topPickIn(pickName)} kicker={m.topPickIn(pickName)} />
-          ) : (
-            <SeriesHero series={heroSeries} size="detail" headingLevel="h2" label={m.topPickIn(pickName)} kicker={m.topPickIn(pickName)} />
-          ))}
-
-        <section aria-labelledby="h-pick" className={cn("px-gutter", showHero ? "pt-2" : "pt-10")}>
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-[18px]">
-            <div className="flex min-w-0 items-center gap-4">
-              <Link
-                href={hubHref(kind)}
-                aria-label={m.closePick(pickName)}
-                className={buttonVariants({ variant: "tonal", size: "icon-round" })}
-              >
-                <CloseIcon size={20} />
-              </Link>
-              <div className="min-w-0">
-                <p className="text-[13px] leading-[18px] font-extrabold tracking-[0.1em] text-fg-faint uppercase [&:lang(my)]:tracking-normal">
-                  {pickKind}
-                </p>
-                <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-                  <PickHeading id="h-pick" className="mt-0.5 text-[clamp(32px,3.2vw,46px)] leading-[1.1] font-black tracking-[-0.03em] text-fg [&:lang(my)]:tracking-normal">
-                    {pickName}
-                  </PickHeading>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-label={m.changeCategory(pickName)}
-                    onClick={() => setOverlayOpen(true)}
-                    className="mq-link inline-flex cursor-pointer items-center gap-1 rounded-[6px] border-0 bg-transparent p-0 text-[15px] leading-5 font-bold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-                  >
-                    {m.change}
-                    <ChevronRightIcon size={16} />
-                  </button>
-                </div>
-              </div>
+      <div className="app-content-width mq-rise">
+        <section aria-labelledby="h-pick" className="pt-5">
+          {fromBrowse && (
+            <div className="relative isolate flex min-h-56 items-end overflow-hidden rounded-2xl px-5 py-5 desk:min-h-72">
+              <Artwork src={categoryArt.data?.picture} seed={pickName} variant="landscape" sizes="95vw" zoomOnHover={false} />
+              <div aria-hidden className="absolute inset-0 bg-linear-to-t from-black/95 via-black/40 to-transparent" />
+              <h1 id="h-pick" className="relative text-title">{pickName}</h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 max-desk:w-full max-desk:justify-between">
-              <SegmentedControl
-                fit
-                label={m.show}
-                value={kind}
-                onChange={setKind}
-                options={[
-                  { value: "movies", label: m.movies },
-                  { value: "series", label: m.series },
-                ]}
-              />
-              {(itemCount > 0 || narrowed) && (
+          )}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link href={backHref} aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center rounded-full">
+                {fromBrowse ? <ChevronLeft size={21} aria-hidden /> : <X size={20} aria-hidden />}
+              </Link>
+              {!fromBrowse && (
                 <>
-                  <SortSelect
-                    value={filters.sort}
-                    options={sortOptions}
-                    onChange={(sort) => update({ sort: sort as MovieSortOption })}
-                  />
-                  <FilterButton count={activeCount} onClick={() => setFiltersOpen(true)} />
+                  <h1 id="h-pick" className="sr-only">{pickName}</h1>
+                  <button type="button" aria-haspopup="dialog"
+                    aria-label={current === "all" ? m.categories : m.changeCategory(pickName)}
+                    onClick={() => setOverlayOpen(true)}
+                    className={`app-search-pill flex min-w-0 cursor-pointer items-center justify-center gap-2 px-3 text-sm font-bold ${current === "all" ? "size-11 rounded-full" : "border-link/45 text-link"}`}>
+                    {current === "all" ? <LayoutGrid size={20} aria-hidden /> : <>{pickName}<ChevronDown size={16} className="shrink-0" aria-hidden /></>}
+                  </button>
                 </>
               )}
             </div>
+            {fromBrowse && (
+              <SegmentedControl
+                fit label={m.show} value={kind} onChange={setKind}
+                options={[{ value: "movies", label: m.movies }, { value: "series", label: m.series }]}
+              />
+            )}
+            <FilterButton count={activeCount} onClick={() => setFiltersOpen(true)} />
           </div>
 
           <p role="status" className="mt-3.5 text-sm leading-5 text-fg-faint tabular-nums">
@@ -394,7 +354,7 @@ function GenreViewInner({
                   </Button>
                 ) : (
                   <>
-                    <Link href={hubHref(kind)} className={buttonVariants({ variant: "play", size: "cta" })}>
+                    <Link href={backHref} className={buttonVariants({ variant: "play", size: "cta" })}>
                       {browseAll}
                     </Link>
                     <Button variant="tonal" size="cta" aria-haspopup="dialog" onClick={() => setOverlayOpen(true)}>
@@ -426,14 +386,6 @@ function GenreViewInner({
                 isFetchingNextPage={infinite.isFetchingNextPage}
                 onLoadMore={feed.loadMore}
               />
-              {endReached && (
-                <p className="mt-9 text-center text-sm leading-5 text-fg-faint">
-                  {m.everyTitleIn(pickName)}{" "}
-                  <Link href={hubHref(kind)} className="mq-link font-bold">
-                    {browseAll}
-                  </Link>
-                </p>
-              )}
             </>
           )}
         </section>

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -14,7 +16,7 @@ import type { GridDensity } from "./PosterGrid";
 import { SearchSuggestions, suggestKey, type SearchSuggestionsHandle } from "./SearchSuggestions";
 
 export type BrowseTab = "movies" | "series" | "books" | "music";
-export const BROWSE_TABS: BrowseTab[] = ["movies", "series", "books", "music"];
+export const BROWSE_TABS: BrowseTab[] = ["movies", "series", "books"];
 
 /** The round, focus-ringed look every small control on this page shares. */
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
@@ -44,6 +46,7 @@ export function BrowseBar({
   size = "compact",
   intro,
   onBack,
+  allHref,
   tabCounts,
   tabsLabel,
   controlsId,
@@ -64,6 +67,8 @@ export function BrowseBar({
   intro?: ReactNode;
   /** Shows the round Back button before the field (results view). */
   onBack?: () => void;
+  /** Links from a scoped search back to cross-catalogue results. */
+  allHref?: string;
   /** Result counts shown inside the tab chips (only the ones that are known). */
   tabCounts?: Partial<Record<BrowseTab, number>>;
   /** Accessible name of the tab row. */
@@ -126,20 +131,11 @@ export function BrowseBar({
     music: t.search.music,
   };
 
-  const helpText = isTooShort
-    ? t.browse.searchMinLength(SEARCH_MIN_LENGTH)
-    : tab === "movies"
-      ? sx.helpMovies
-      : sx.helpOther;
-  // The helper line always shows on the Search page; in the results view and
-  // the catalog it only appears to say why a 1-letter term did nothing.
-  const showHelp = hero || isTooShort;
-
   return (
     <section
       aria-label={hero ? undefined : s.search}
       className={cn(
-        "relative z-10 px-gutter",
+        "app-browse-bar relative z-10 px-gutter",
         hero ? "pt-[clamp(28px,3.4vw,52px)]" : "pt-[clamp(20px,2.4vw,32px)]",
       )}
     >
@@ -147,9 +143,9 @@ export function BrowseBar({
 
       <div
         role="search"
-        className={cn("flex items-center gap-2", hero ? "mt-6 max-w-[960px]" : "max-w-[840px]")}
+        className={cn("app-browse-field-row flex items-center gap-2", hero ? "mt-6 max-w-[960px]" : "max-w-[840px]")}
       >
-        {onBack && (
+        {onBack ? (
           <button
             type="button"
             onClick={() => {
@@ -159,13 +155,18 @@ export function BrowseBar({
             }}
             aria-label={sx.backToSearch}
             className={cn(
-              "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-tonal-faint text-fg transition-colors duration-150 hover:bg-tonal-soft",
+              "app-browse-back flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-tonal-faint text-fg transition-colors duration-150 hover:bg-tonal-soft",
               FOCUS,
             )}
           >
             <ChevronLeftIcon size={22} />
           </button>
-        )}
+        ) : hero ? (
+          <Link href="/media" aria-label={t.common.back}
+            className={cn("app-browse-back flex size-11 shrink-0 items-center justify-center rounded-full text-fg desk:hidden", FOCUS)}>
+            <ChevronLeftIcon size={22} />
+          </Link>
+        ) : null}
 
         <div ref={searchWrapRef} className="relative min-w-0 flex-1">
           <label htmlFor={inputId} className="sr-only">
@@ -218,14 +219,14 @@ export function BrowseBar({
             }}
             placeholder={placeholder}
             aria-busy={isSearching}
-            aria-describedby={showHelp ? hintId : undefined}
+            aria-describedby={isTooShort ? hintId : undefined}
             role={suggestable ? "combobox" : undefined}
             aria-autocomplete={suggestable ? "list" : undefined}
             aria-expanded={suggestable ? suggestExpanded : undefined}
             aria-controls={suggestable ? listboxId : undefined}
             aria-activedescendant={suggestable ? (activeOptionId ?? undefined) : undefined}
             className={cn(
-              "block w-full min-w-0 rounded-[12px] border-0 bg-raised font-semibold text-fg outline-none transition-shadow duration-150",
+              "app-browse-input block w-full min-w-0 rounded-[12px] border-0 bg-raised font-semibold text-fg outline-none transition-shadow duration-150",
               "placeholder:font-medium placeholder:text-fg-faint focus:shadow-[inset_0_0_0_1.5px_var(--mq-crimson)]",
               "[&::-webkit-search-cancel-button]:hidden",
               hero
@@ -272,27 +273,32 @@ export function BrowseBar({
         </div>
       </div>
 
-      {showHelp && (
+      {isTooShort && (
         <p
           id={hintId}
-          role={isTooShort ? "status" : undefined}
-          className={cn("mt-2.5 text-[13px] leading-[18px]", isTooShort ? "text-gold" : "text-fg-faint")}
+          role="status"
+          className="mt-2.5 text-[13px] leading-[18px] text-gold"
         >
-          {helpText}
+          {t.browse.searchMinLength(SEARCH_MIN_LENGTH)}
         </p>
       )}
 
       {allowedTabs.length > 1 && (
-        <ScopeTabs
-          tabs={allowedTabs}
-          tab={tab}
-          labels={tabLabels}
-          counts={tabCounts}
-          onChange={onTabChange}
-          label={tabsLabel}
-          controlsId={controlsId}
-          className={hero ? "mt-3.5" : "mt-4"}
-        />
+        <div className={cn("flex items-center gap-2", hero ? "mt-3.5" : "mt-4")}>
+          {allHref && <Link href={allHref} className="app-search-pill flex h-9 min-h-0 shrink-0 items-center px-4 text-sm font-bold">
+            {t.search.all}
+          </Link>}
+          <ScopeTabs
+            tabs={allowedTabs}
+            tab={tab}
+            labels={tabLabels}
+            counts={tabCounts}
+            onChange={onTabChange}
+            label={tabsLabel}
+            controlsId={controlsId}
+            className={allHref ? "mx-0 min-w-0 px-0" : undefined}
+          />
+        </div>
       )}
     </section>
   );
@@ -366,7 +372,7 @@ function ScopeTabs({
             onClick={() => onChange(value)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
-              "mq-snap inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border-0 pl-4 text-sm whitespace-nowrap transition-colors duration-150",
+              "app-scope-chip mq-snap inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border-0 pl-4 text-sm whitespace-nowrap transition-colors duration-150",
               hasCount || soon ? "pr-2" : "pr-4",
               on ? "bg-play font-extrabold text-ink" : "bg-raised font-semibold text-fg hover:bg-raised-hover",
               FOCUS,

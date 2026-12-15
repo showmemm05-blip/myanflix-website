@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
  * failure instead of spinning forever.
  */
 const SCRIPT_WAIT_MS = 4000;
+const GOOGLE_BUTTON_CLASS = "h-auto min-h-[52px] gap-2 border border-hairline-strong bg-surface py-2 text-center font-bold whitespace-normal hover:bg-raised";
 // 4s, not longer: a deferred popup is opened from a timer, and browsers only
 // honour window.open for ~5s after the user's click. Past that the popup
 // would be blocked anyway, so we report a failure instead of a blocked popup.
@@ -21,7 +22,7 @@ const SCRIPT_WAIT_MS = 4000;
 /** The official four-colour "G" — inline so it paints with the button, no asset fetch. */
 function GoogleMark() {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]">
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5">
       <path
         fill="#4285F4"
         d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
@@ -138,7 +139,7 @@ function GoogleButton({ disabled, busy, onCode, onError, onPopupChange, classNam
       disabled={disabled}
       busy={waiting}
       busyLabel={t.auth.continueWithGoogle}
-      className={cn("mt-6 gap-2.5 font-bold", className)}
+      className={cn(GOOGLE_BUTTON_CLASS, className)}
       onClick={() => {
         if (scriptLoadedSuccessfully) {
           setPopupOpen(true);
@@ -163,8 +164,7 @@ function GoogleButton({ disabled, busy, onCode, onError, onPopupChange, classNam
  * purpose: it injects the accounts.google.com script on mount, and this
  * keeps that script off the player and every other route.
  *
- * Renders nothing at all (divider included) when NEXT_PUBLIC_GOOGLE_CLIENT_ID
- * is not baked into the bundle, so the phone form stands alone unchanged.
+ * Environments without the Google client show the phone sign-in fallback.
  */
 export function GoogleSignIn({
   disabled,
@@ -188,12 +188,11 @@ export function GoogleSignIn({
   className?: string;
 }) {
   const { t } = useLanguage();
+  const [showUnavailable, setShowUnavailable] = useState(false);
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) warnGoogleAuthUnconfiguredOnce();
   }, []);
-
-  if (!GOOGLE_CLIENT_ID) return null;
 
   return (
     <>
@@ -201,22 +200,33 @@ export function GoogleSignIn({
       <div
         role="separator"
         aria-label={t.auth.or}
-        className="mt-6 flex items-center gap-3.5 text-[13px] leading-[18px] font-bold text-fg-faint"
+        className="my-6 flex items-center gap-4 text-sm leading-5 text-fg-muted"
       >
-        <span aria-hidden className="h-px flex-1 bg-hairline" />
+        <span aria-hidden className="h-px flex-1 bg-hairline-strong" />
         <span aria-hidden>{t.auth.or}</span>
-        <span aria-hidden className="h-px flex-1 bg-hairline" />
+        <span aria-hidden className="h-px flex-1 bg-hairline-strong" />
       </div>
-      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-        <GoogleButton
-          disabled={disabled}
-          busy={busy}
-          onCode={onCode}
-          onError={onError}
-          onPopupChange={onPopupChange}
-          className={className}
-        />
-      </GoogleOAuthProvider>
+      {GOOGLE_CLIENT_ID ? (
+        <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+          <GoogleButton
+            disabled={disabled}
+            busy={busy}
+            onCode={onCode}
+            onError={onError}
+            onPopupChange={onPopupChange}
+            className={className}
+          />
+        </GoogleOAuthProvider>
+      ) : (
+        <>
+          <Button type="button" variant="tonal" size="block" disabled={disabled}
+            className={cn(GOOGLE_BUTTON_CLASS, className)} onClick={() => setShowUnavailable(true)}>
+            <GoogleMark />
+            {t.auth.continueWithGoogle}
+          </Button>
+          {showUnavailable && <p role="status" className="mt-3 text-sm text-fg-muted">{t.auth.googleNotConfigured}</p>}
+        </>
+      )}
     </>
   );
 }

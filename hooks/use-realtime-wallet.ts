@@ -68,9 +68,8 @@ export function useRealtimeWallet() {
     };
 
     const handleDepositUpdated = (payload: DepositUpdatedPayload) => {
+      // Both wallet previews and History share this query prefix.
       queryClient.invalidateQueries({ queryKey: ["wallet-transactions"] });
-      // The full Transactions page keys its pages ["transactions", page].
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["deposits"] });
 
       // Only a real status change deserves a toast. An admin correcting the
@@ -93,7 +92,6 @@ export function useRealtimeWallet() {
 
     const handleWithdrawalUpdated = (payload: WithdrawalUpdatedPayload) => {
       queryClient.invalidateQueries({ queryKey: ["wallet-transactions"] });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
 
       // Same rule as deposits: an admin editing the transfer account of an

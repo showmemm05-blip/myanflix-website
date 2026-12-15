@@ -15,6 +15,8 @@ import {
 import { ArrowDownIcon, BigCheckIcon, RetryIcon, WalletLineIcon } from "@/components/wallet/icons";
 import { moneyDate } from "@/components/wallet/format";
 import { onRadioKeyDown, radioTabIndex } from "@/components/wallet/radio-keys";
+import { useAuth } from "@/lib/context/auth-context";
+import { hasPendingWalletIntent } from "@/services/api/walletIntent";
 import { useSubscription } from "@/lib/context/subscription-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -47,6 +49,13 @@ export function SubscribeDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { user } = useAuth();
+  const pending = useQuery({
+    queryKey: ["pending-wallet-intent", user?.id, "subscription"],
+    queryFn: () => hasPendingWalletIntent(user?.id, "subscription"),
+    enabled: open && Boolean(user),
+    staleTime: 0,
+  });
   const { t, language } = useLanguage();
   const w = useSection(walletText);
   const shell = useSection(shellText);
@@ -95,7 +104,7 @@ export function SubscribeDialog({
     plans?.find((p) => p.price <= walletBalance) ??
     plans?.[0] ??
     null;
-  const selectedShort = selected !== null && walletBalance < selected.price;
+  const selectedShort = selected !== null && walletBalance < selected.price && !pending.data;
   // "N Ks short" and the red alert wait for the real balance: while it loads
   // the balance reads 0, which would flash every plan as unaffordable.
   const balanceKnown = !isBalanceLoading && !isBalanceError;
@@ -114,19 +123,20 @@ export function SubscribeDialog({
     const plan = plans?.find((p) => p.id === planId);
     setSubscribingPlanId(planId);
     try {
-      await subscribe(planId);
+      const receipt = await subscribe(planId);
       // subscribe() refreshed the status and the balance; show what happened.
       if (plan) {
         setDone({
           planName: plan.name,
           durationDays: plan.durationDays,
           price: plan.price,
-          balanceAfter: Math.max(0, walletBalance - plan.price),
+          balanceAfter: receipt.balanceAfter,
         });
       } else {
         onOpenChange(false);
       }
     } catch {
+      void pending.refetch();
       // subscribe() already surfaces a toast on failure
     } finally {
       setSubscribingPlanId(null);
