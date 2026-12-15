@@ -35,6 +35,8 @@ interface AuthContextValue {
   user: AppUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** Only the local downloads screen can open during a transient boot failure. */
+  sessionUnreachable: boolean;
   /** Step 1: does an account already exist for this phone? */
   checkPhoneExists: (phone: string) => Promise<boolean>;
   /**
@@ -69,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AppUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionUnreachable, setSessionUnreachable] = useState(false);
 
   /**
    * Fetches the profile. Resolves false when the server could not be
@@ -113,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ? await loadProfile()
         : true;
       if (cancelled) return;
+      setSessionUnreachable(!settled);
       if (settled) {
         setIsLoading(false);
         return;
@@ -238,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: Boolean(user),
         isLoading,
+        sessionUnreachable,
         checkPhoneExists,
         verifyPassword,
         requestOtp,

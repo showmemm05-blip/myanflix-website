@@ -1,3 +1,4 @@
+import { notifyUnauthorized, tokenStore } from "@/lib/auth/token-store";
 import { io, type Socket } from "socket.io-client";
 import {
   API_ORIGIN,
@@ -58,12 +59,15 @@ async function recoverFromAuthRejection(instance: Socket): Promise<void> {
   }
 
   // Bail if the socket was torn down (logout) or replaced while we waited.
-  if (socket !== instance) return;
+  if (socket !== instance || socketToken !== staleToken) return;
 
   if (!nextToken) {
-    // Refresh failed: the session is gone. The next REST call will land in
-    // apiClient's 401 path, which clears the store and notifies the auth
-    // context — nothing to reconnect with here.
+    // A newer device may have taken this session. Stop even a local player
+    // without waiting for another REST request. Preserve any newer sign-in.
+    if (tokenStore.getAccessToken() === staleToken) {
+      tokenStore.clear();
+      notifyUnauthorized();
+    }
     return;
   }
 

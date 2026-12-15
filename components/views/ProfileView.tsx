@@ -3,7 +3,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Globe, Info, KeyRound, LockKeyhole, LogOut, MessageCircle, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, ChevronLeft, Globe, Info, KeyRound, LockKeyhole, LogOut, MessageCircle, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { initialsOf } from "@/components/cards/PersonDisc";
 import { DeleteAccountDialog } from "@/components/dialogs/DeleteAccountDialog";
@@ -21,6 +21,7 @@ import { useLanguage } from "@/lib/context/language-context";
 import { formatKyat } from "@/lib/currency";
 import { useSection } from "@/lib/i18n/sections/define";
 import { aboutText } from "@/lib/i18n/sections/about";
+import { downloadsText } from "@/lib/i18n/sections/downloads";
 import { libraryText, monthYear, shortDate } from "@/lib/i18n/sections/library";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ function ProfileRow({ id, href, label, icon: Icon, onClick, disabled, danger }: 
 export function ProfileView({ user, onLogout }: { user: AppUser; onLogout: () => void }) {
   const { t, language } = useLanguage();
   const lib = useSection(libraryText);
+  const downloads = useSection(downloadsText);
   const shell = useSection(shellText);
   const about = useSection(aboutText);
   const openFeedback = useShellFeedback();
@@ -157,6 +159,7 @@ export function ProfileView({ user, onLogout }: { user: AppUser; onLogout: () =>
         <ProfileGroup title={lib.yourLibrary}>
           <ProfileRow href="/watchlist" label={shell.myList} icon={BookmarkIcon} />
           <ProfileRow href="/watch-history" label={lib.watchHistory} icon={HistoryIcon} />
+          <ProfileRow href="/downloads" label={downloads.title} icon={Download} />
         </ProfileGroup>
         <ProfileGroup title={lib.languageDisplay}>
           <ProfileRow id="s-language" label={t.settings.languageLabel} icon={Globe} onClick={() => setPanel("language")} />

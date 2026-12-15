@@ -253,6 +253,7 @@ async function performRefresh(): Promise<string | null> {
       throw new ApiError(SERVER_UNREACHABLE_MESSAGE, 0);
     }
 
+    if (tokenStore.getRefreshToken() !== refreshToken) return tokenRotatedByAnotherTab(refreshToken);
     tokenStore.setTokens(nextAccessToken, nextRefreshToken);
     return nextAccessToken;
   } catch (err) {

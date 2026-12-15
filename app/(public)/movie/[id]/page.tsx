@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Film, LogIn } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
+import { DownloadButton } from "@/components/downloads/DownloadButton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { movieToBrowseItem } from "@/components/browse/browse-item";
@@ -277,6 +278,7 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
             {inWatchlist ? s.inMyList : shell.myList}
           </Button>
 
+          <DownloadButton movie={movie} onUpgrade={() => setSubscribeOpen(true)} />
           <Button
             variant="tonal"
             size="icon-hero"

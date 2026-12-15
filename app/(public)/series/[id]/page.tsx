@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ListVideo, LogIn, Tv } from "lucide-react";
 
+import { DownloadButton } from "@/components/downloads/DownloadButton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
@@ -393,7 +394,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
             ) : (
               <ol className="m-0 mt-5 flex list-none flex-col gap-2 p-0">
                 {visibleEpisodes.map((episode) => (
-                  <li key={episode.id} className="mq-rise">
+                  <li key={episode.id} className="mq-rise flex items-center gap-1 [&>*:first-child]:min-w-0">
                     <EpisodeRow
                       episode={episode}
                       title={episodeTitle(episode)}
@@ -404,6 +405,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
                       signInHref={signInHref}
                       onLockedClick={() => setSubscribeOpen(true)}
                     />
+                    <DownloadButton compact movie={episode} onUpgrade={() => setSubscribeOpen(true)} />
                   </li>
                 ))}
               </ol>

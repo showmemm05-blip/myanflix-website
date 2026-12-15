@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible, Literata, Noto_Sans_Myanmar, Noto_Serif_Myanmar } from "next/font/google";
 import "./globals.css";
+import { DownloadSession } from "@/components/downloads/DownloadSession";
 import { Toaster } from "@/components/ui/sonner";
 import { DocumentLanguage } from "@/components/layout/DocumentLanguage";
 import { QueryProvider } from "@/lib/query-provider";
@@ -94,6 +95,7 @@ export default function RootLayout({
                 :lang(my) type rules (no tracking, looser leading) apply. */}
             <DocumentLanguage />
             <AuthProvider>
+              <DownloadSession />
               <SubscriptionProvider>
                 <LibraryProvider>
                   {children}

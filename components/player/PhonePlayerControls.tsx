@@ -23,12 +23,13 @@ export type PhonePlayerPanel = "speed" | "quality" | "subtitles" | "episodes";
 
 type SeekProps = Pick<React.ComponentProps<typeof ScrubBar>, "currentTime" | "duration" | "bufferedRanges" | "markers" | "onSeek" | "onScrubbingChange">;
 
-export function PhonePlayerControls({ visible, playable, fullscreen, backHref, title, subtitle, muted, onToggleMute, onToggleFullscreen,
+export function PhonePlayerControls({ visible, playable, fullscreen, backHref, onBack, title, subtitle, muted, onToggleMute, onToggleFullscreen,
   onExit, onPanel, hasSubtitles, hasEpisodes, speed, quality, subtitleTag, onNextEpisode, seek }: {
   visible: boolean;
   playable: boolean;
   fullscreen: boolean;
   backHref: string;
+  onBack?: () => void;
   title: string;
   subtitle: string | null;
   muted: boolean;
@@ -71,7 +72,7 @@ export function PhonePlayerControls({ visible, playable, fullscreen, backHref, t
   return (
     <div inert={!visible} className={cn("pointer-events-none absolute inset-0 transition-opacity duration-200", !visible && "opacity-0")}>
       <div className={cn("absolute top-1 right-1 left-1 flex min-w-0 items-center gap-1", fullscreen && styles.phoneFullscreenTop)}>
-        <Link href={backHref} onClick={onExit} aria-label={t.common.back} className={cn(hudButtonClass(), "pointer-events-auto")}>
+        <Link href={backHref} onClick={(event) => { onExit(); if (onBack) { event.preventDefault(); onBack(); } }} aria-label={t.common.back} className={cn(hudButtonClass(), "pointer-events-auto")}>
           <BackChevronIcon size={24} />
         </Link>
         {fullscreen ? <div className="min-w-0 flex-1">
