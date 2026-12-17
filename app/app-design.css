@@ -273,9 +273,152 @@
 }
 
 @media (width < 45rem) {
-  .app-recommend-art-link {
+  /* Match the app's HubHero stage, including its safe area for the pager. */
+  .app-hub-hero {
+    --mq-scrim-left:
+      linear-gradient(180deg, #08080bc7, transparent calc(var(--shell-bar-h) + 76px)),
+      linear-gradient(180deg, transparent 38%, #08080bd1 70%, var(--mq-ground));
+    --mq-scrim-top: transparent;
+    --mq-scrim-bottom: transparent;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: auto;
+    min-height: max(480px, min(164vw, 78svh));
+    padding: calc(var(--shell-bar-h) + 16px) 16px 26px;
+  }
+  .app-hub-hero:has([role="tablist"]) {
+    padding-bottom: 66px;
+  }
+  .app-hub-hero .mq-settle img {
+    object-position: center;
+  }
+  .app-hub-hero .app-media-hero-copy {
+    position: relative;
+    inset: auto;
+    max-width: none;
+  }
+  .app-hub-hero .app-poster-copy {
+    max-width: 560px;
+  }
+  :is(.app-featured-movie, .app-series-hero) .app-media-hero-copy {
+    pointer-events: none;
+  }
+  :is(.app-featured-movie, .app-series-hero) .app-media-hero-copy :is(a, button) {
+    pointer-events: auto;
+  }
+  .app-movie-hero-heading .app-search-pill {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .app-hub-actions {
+    display: grid;
+    grid-template-columns: 1fr auto 52px;
+    align-items: center;
+    gap: 10px;
+    max-width: 560px;
+    margin-top: 18px;
+  }
+  .app-hub-actions > :first-child,
+  .app-hub-actions > :nth-child(2) {
+    height: auto;
+    min-height: 52px;
+    padding: 8px 12px;
+    gap: 6px;
+    font-size: 16px;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .app-hub-hero [role="tablist"] {
     position: absolute;
-    inset: -65svh 0 0;
+    inset-inline: 0;
+    top: 100%;
+    gap: 6px;
+    max-width: none;
+    margin-top: 6px;
+  }
+  .app-hub-hero [role="tab"] {
+    height: 44px;
+  }
+  /* The app's Books variant centers a sharp, 5:7 cover on its own blurred art. */
+  .app-books-hero {
+    --mq-scrim-left:
+      linear-gradient(180deg, #08080bc7, transparent calc(var(--shell-bar-h) + 76px)),
+      linear-gradient(180deg, transparent 38%, #08080bdb 68%, var(--mq-ground)), #08080b4d;
+    min-height: max(560px, min(190vw, 84svh));
+  }
+  .app-book-cover-stage {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding-bottom: 24px;
+  }
+  .app-book-hero-cover {
+    position: relative;
+    width: min(46vw, 180px);
+    box-shadow: 0 12px 20px #0006;
+  }
+  .app-book-info {
+    max-width: 560px;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .app-books-hero .app-hub-actions:not(:has(:nth-child(3))) {
+    grid-template-columns: 1fr auto;
+  }
+  .app-books-hero .app-hub-actions > :first-child {
+    padding-inline: 8px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .app-hub-hero .app-hero-pill-pager[role="tablist"] {
+    gap: 0;
+    margin-top: 6px;
+  }
+  .app-hub-hero .app-hero-pill-pager [role="tab"] {
+    width: 44px;
+  }
+  .app-hub-hero .app-hero-pill-pager [role="tab"] > span {
+    height: 7px;
+    width: 7px;
+  }
+  .app-hub-hero .app-hero-pill-pager [aria-selected="true"] > span {
+    width: 24px;
+    background: var(--mq-crimson);
+  }
+}
+
+/* A long primary action takes the first row, with the other actions below. */
+@media (width < 500px) {
+  :is(.app-series-hero, .app-books-hero):lang(my) .app-hub-actions {
+    --primary-span: 1 / -1;
+    --secondary-span: 1 / 3;
+  }
+  .app-hub-actions > :first-child,
+  .app-hub-actions > :nth-child(2):last-child { grid-column: var(--primary-span, auto); }
+  .app-hub-actions > :nth-child(2):not(:last-child) { grid-column: var(--secondary-span, auto); }
+}
+@media (width < 380px) {
+  .app-books-hero .app-hub-actions {
+    --primary-span: 1 / -1;
+    --secondary-span: 1 / 3;
+  }
+}
+@media (width < 360px) {
+  .app-hub-actions {
+    --primary-span: 1 / -1;
+    --secondary-span: 1 / 3;
+  }
+}
+
+@media (45rem <= width < 58rem) {
+  .app-books-hero .app-hub-actions { gap: 8px; }
+  .app-books-hero .app-hub-actions > :not(:last-child) {
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: 15px;
   }
 }
 
@@ -289,29 +432,116 @@
   .app-media-hero-copy {
     left: var(--hero-inset);
   }
-  .app-movie-hero-heading {
-    width: calc(var(--hero-content-width) - 2 * var(--mq-gutter));
+  /* Featured Movies, Series and Books share a frame. The sticky media controls
+     sit inside its top corners, below the variable-height navigation bar. */
+  [data-shell-root]:has(.app-framed-hero) {
+    --featured-inset: clamp(14px, 1.24vw, 21px);
+    --featured-overlap: calc(var(--featured-inset) + 44px + 8px);
   }
-  .app-book-hero-cover {
-    right: var(--hero-inset);
+  [data-shell-root]:has(.app-framed-hero) .app-media-strip {
+    height: calc(12px + var(--featured-overlap));
+    padding: calc(12px + var(--featured-inset)) calc(var(--mq-gutter) + var(--featured-inset)) 8px;
   }
-  /* Allow room for a wrapped title, controls and progress below the sticky bar. */
-  .app-media-hero-actions {
+  /* Let the detail link receive clicks through the copy and the gap between
+     Back and Categories. Keep navigation, actions and carousel tabs interactive. */
+  .app-linked-hero .app-media-hero-copy,
+  [data-shell-root]:has(.app-linked-hero) > [data-shell-bar][data-glass="off"] {
+    pointer-events: none;
+  }
+  .app-linked-hero .app-media-hero-copy :is(a, button),
+  [data-shell-root]:has(.app-linked-hero) > [data-shell-bar][data-glass="off"] > :not(.app-media-strip),
+  [data-shell-root]:has(.app-linked-hero) .app-media-strip > a {
+    pointer-events: auto;
+  }
+  .app-framed-hero {
+    --featured-height: clamp(615px, min(56vw, 88svh), 820px);
+    --mq-scrim-top: transparent;
+    --mq-scrim-bottom: transparent;
+    --mq-scrim-left:
+      linear-gradient(180deg, #06070b59, #06070b09 24%, #08080b47 45%, #08080ba8 72%, #08080be8),
+      radial-gradient(ellipse at 50% 57%, transparent 28%, #03050a4d 77%, #0304097a),
+      linear-gradient(0deg, #24242e7a, transparent 17%);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    width: calc(min(100%, var(--mq-shell-width)) - 2 * var(--mq-gutter));
     height: auto;
-    min-height: clamp(600px, 56vw, 820px);
-    padding-block: calc(var(--shell-bar-h) + 20px) clamp(40px, 5vw, 80px);
+    min-height: calc(var(--featured-height) - var(--shell-bar-h) + var(--featured-overlap) - 16px);
+    margin: calc(-1 * var(--featured-overlap)) auto 24px;
+    padding: calc(var(--featured-overlap) + 8px) var(--mq-gutter) clamp(78px, 8.6vw - 16px, 110px);
+    border-radius: 20px;
   }
-  /* Keep the shelves still as the carousel switches to two-line Burmese titles. */
-  .app-media-hero-actions:has([role="tablist"]) {
-    min-height: clamp(776px, 56vw, 820px);
+  .app-framed-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px #ffffff15;
+    pointer-events: none;
   }
-  .app-media-hero-actions .app-media-hero-copy {
+  .app-framed-hero .mq-settle img {
+    object-position: center;
+  }
+  /* A poster used in place of a wide cover often has its own title baked in. */
+  .app-featured-poster .mq-settle img {
+    object-position: center 55%;
+    filter: blur(clamp(6px, .65vw, 12px)) brightness(.48);
+    scale: 1.05;
+  }
+  .app-framed-hero .app-media-hero-copy {
     position: relative;
     inset: auto;
-    margin-inline: var(--hero-inset) 45%;
+    width: 100%;
+    max-width: 1100px;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .app-framed-hero [role="tablist"] {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    display: flex;
+    justify-content: center;
+    max-width: none;
+    gap: 0;
+    margin-top: clamp(28px, 3.5vw, 50px);
+  }
+  .app-framed-hero [role="tab"] {
+    height: 34px;
+    padding-inline: 6px;
+  }
+  .app-framed-hero [role="tab"] > span {
+    width: 24px;
+    height: 5px;
+    border-radius: 99px;
+    background: #ffffff70;
+  }
+  .app-framed-hero [aria-selected="true"] > span {
+    width: 67px;
+    background: var(--mq-crimson);
+  }
+  /* Keep the existing eight-second advance and pause behavior. */
+  .app-framed-hero [role="tab"] > span > span {
+    opacity: 0;
+  }
+  /* Recommendations keep their expanding indicator just below the image. */
+  .app-framed-hero.app-external-pager {
+    margin-bottom: 0;
+    padding-bottom: clamp(42px, 5vw, 80px);
+  }
+  .app-books-hero .app-media-hero-copy {
+    max-width: none;
+    text-align: left;
+  }
+  .app-books-hero .app-book-info {
+    max-width: min(65%, 680px);
+  }
+  .app-book-hero-cover {
+    position: absolute;
+    top: 50%;
+    right: var(--mq-gutter);
+    width: clamp(200px, 18vw, 280px);
+    translate: 0 -50%;
   }
   .app-media-hero-meta {
     column-gap: 26px;
@@ -364,9 +594,15 @@
 }
 
 @media (width >= 45rem) and (prefers-reduced-motion: no-preference) {
+  .app-framed-hero [aria-selected="true"] > span {
+    animation: app-featured-expand .28s ease-out;
+  }
   .app-hero-pill-pager [aria-selected="true"] > span {
     animation: app-hero-pill-expand .2s ease;
   }
+}
+@keyframes app-featured-expand {
+  from { width: 24px; background: #ffffff70; }
 }
 @keyframes app-hero-pill-expand {
   from { width: 6px; background: #ffffff60; }

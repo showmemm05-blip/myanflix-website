@@ -14,20 +14,21 @@ import { formatDuration } from "@/lib/format";
 import { useSection } from "@/lib/i18n/sections/define";
 import { libraryText } from "@/lib/i18n/sections/library";
 import { shellText } from "@/lib/i18n/sections/shell";
-import type { Movie } from "@/types/movie";
+import type { SavedTitle } from "@/hooks/use-watchlist";
+import { mediaText } from "@/lib/i18n/sections/media";
 
 type SortKey = "recent" | "title" | "year" | "rating";
 type AccessFilter = "all" | "free" | "premium";
 
 interface WatchlistViewProps {
-  movies: Movie[];
+  titles: SavedTitle[];
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
-  onRemove: (movieId: string) => void;
+  onRemove: (entry: string) => void;
 }
 
-export function WatchlistView({ movies, isLoading, isError, onRetry, onRemove }: WatchlistViewProps) {
+export function WatchlistView({ titles, isLoading, isError, onRetry, onRemove }: WatchlistViewProps) {
   const { t } = useLanguage();
   const lib = useSection(libraryText);
   const shell = useSection(shellText);
@@ -35,15 +36,15 @@ export function WatchlistView({ movies, isLoading, isError, onRetry, onRemove }:
   const [access, setAccess] = useState<AccessFilter>("all");
 
   const shown = useMemo(() => {
-    const recentFirst = movies.slice().reverse();
-    const filtered = recentFirst.filter((movie) =>
-      access === "all" || (access === "free" ? movie.accessType === "FREE" : movie.accessType === "SUBSCRIPTION"),
+    const recentFirst = titles.slice().reverse();
+    const filtered = recentFirst.filter((item) =>
+      access === "all" || (access === "free" ? item.accessType === "FREE" : item.accessType === "SUBSCRIPTION"),
     );
     if (sort === "title") filtered.sort((a, b) => a.title.localeCompare(b.title));
     if (sort === "year") filtered.sort((a, b) => b.releaseYear - a.releaseYear);
     if (sort === "rating") filtered.sort((a, b) => b.rating - a.rating);
     return filtered;
-  }, [movies, sort, access]);
+  }, [titles, sort, access]);
 
   const sortOptions: { value: SortKey; label: string }[] = [
     { value: "recent", label: lib.sortRecent },
@@ -56,11 +57,12 @@ export function WatchlistView({ movies, isLoading, isError, onRetry, onRemove }:
     { value: "free", label: t.badges.free },
     { value: "premium", label: t.badges.premium },
   ];
-  const total = movies.length;
+  const total = titles.length;
+  const media = useSection(mediaText);
 
   return (
     <>
-      <LibraryHeader title={shell.myList} aside={!isLoading && total > 0 ? lib.moviesSaved(total) : undefined} />
+      <LibraryHeader title={shell.myList} aside={!isLoading && total > 0 ? lib.titlesSaved(total) : undefined} />
       <div className="px-gutter pt-5">
         {isLoading ? (
           <CardGrid kind="posters" aria-label={lib.loadingLibrary}>
@@ -87,17 +89,18 @@ export function WatchlistView({ movies, isLoading, isError, onRetry, onRemove }:
               )}
             </div>
             {shown.length ? <CardGrid kind="posters" className="mt-5">
-              {shown.map((movie) => {
-                const premium = movie.accessType === "SUBSCRIPTION";
-                const duration = formatDuration(movie.duration);
+              {shown.map((item) => {
+                const premium = item.accessType === "SUBSCRIPTION";
+                const duration = "duration" in item ? formatDuration(item.duration) : "";
+                const label = item.kind === "series" ? media.series : duration;
                 return (
-                  <div key={movie.id} className="relative min-w-0">
-                    <PosterCard layout="grid" title={movie.title} href={`/movie/${movie.id}`} imageUrl={movie.posterUrl}
-                      meta={duration ? `${movie.releaseYear} · ${duration}` : String(movie.releaseYear)}
-                      rating={movie.rating > 0 ? movie.rating : null} premium={premium}
-                      a11yLabel={lib.posterLabel(movie.title, movie.releaseYear, premium ? t.badges.premium : t.badges.free)}
+                  <div key={item.entry} className="relative min-w-0">
+                    <PosterCard layout="grid" title={item.title} href={`/${item.kind}/${item.id}`} imageUrl={item.posterUrl}
+                      meta={label ? `${item.releaseYear} · ${label}` : String(item.releaseYear)}
+                      rating={item.rating > 0 ? item.rating : null} premium={premium}
+                      a11yLabel={lib.posterLabel(item.title, item.releaseYear, premium ? t.badges.premium : t.badges.free)}
                       sizes="(max-width: 719px) 33vw, 200px" />
-                    <button type="button" aria-label={shell.removeFromList(movie.title)} onClick={() => onRemove(movie.id)}
+                    <button type="button" aria-label={shell.removeFromList(item.title)} onClick={() => onRemove(item.entry)}
                       className="absolute top-2 right-2 z-[3] grid size-8 cursor-pointer place-items-center rounded-full bg-art-badge text-white hover:bg-danger-fill">
                       <CloseIcon size={16} strokeWidth={2} />
                     </button>

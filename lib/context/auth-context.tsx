@@ -85,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (): Promise<boolean> => {
     try {
       const profile = await profileService.getProfile();
+      if (!tokenStore.getAccessToken()) return true;
       setUser(profile);
       // The balance pill, wallet page and dialogs read ["wallet-summary"],
       // which is built from this very same GET /users/me
@@ -114,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // bouncing to /login) and keeps trying, so a backend restart or a weak
     // signal at launch never costs the user a new password + SMS sign-in.
     const restore = async () => {
-      const settled = tokenStore.getAccessToken()
+      const settled = tokenStore.getRefreshToken()
         ? await loadProfile()
         : true;
       if (cancelled) return;

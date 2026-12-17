@@ -75,8 +75,7 @@ export const MovieCard = memo(function MovieCard({
 });
 
 /**
- * A series poster: no Play (a series opens its detail page first) and no My
- * List (the website's watchlist only holds movies).
+ * A series poster opens its detail page. The hub hero handles Play and My List.
  */
 export const SeriesCard = memo(function SeriesCard({
   series,

@@ -1,5 +1,5 @@
 /**
- * localStorage-persisted JWT tokens + two pub-sub hooks so apiClient can
+ * In-memory access tokens + two pub-sub hooks so apiClient can
  * talk to AuthContext without a circular import between the two modules:
  *  - onUnauthorized: force a logout when a refresh attempt fails.
  *  - onTokensChanged: fires after every setTokens()/clear(), so the socket
@@ -9,21 +9,43 @@
  */
 import type { AppUser } from "@/types/user";
 
-const ACCESS_TOKEN_KEY = "myanflix_access_token";
-const REFRESH_TOKEN_KEY = "myanflix_refresh_token";
 const USER_KEY = "myanflix_user";
 
 function isBrowser() {
   return typeof window !== "undefined";
 }
 
+// Only a non-credential cookie selector survives reload. It cannot be
+// exchanged without the matching API-origin HttpOnly cookie.
+const SESSION_KEY = "myanflix_browser_session";
+let access: string | null = null;
+let selector: string | null = null;
+if (isBrowser()) {
+  window.localStorage.removeItem("myanflix_access_token");
+  window.localStorage.removeItem("myanflix_refresh_token");
+  selector = window.localStorage.getItem(SESSION_KEY);
+  window.addEventListener?.("storage", (event) => {
+    if ((event.key === SESSION_KEY || !event.key) && selector !== window.localStorage.getItem(SESSION_KEY)) {
+      // A different login must get its own query cache, socket and download owner.
+      access = null;
+      window.location.reload();
+    }
+  });
+}
+
+function storeSession(token: string, handle: string) {
+  access = token;
+  selector = handle;
+  if (/^cookie\.[0-9a-f-]{36}$/.test(handle)) window.localStorage.setItem(SESSION_KEY, handle);
+  else window.localStorage.removeItem(SESSION_KEY);
+}
+
 export const tokenStore = {
   getAccessToken(): string | null {
-    return isBrowser() ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null;
+    return access;
   },
-
   getRefreshToken(): string | null {
-    return isBrowser() ? window.localStorage.getItem(REFRESH_TOKEN_KEY) : null;
+    return selector;
   },
 
   getUser(): AppUser | null {
@@ -39,8 +61,7 @@ export const tokenStore = {
 
   setTokens(accessToken: string, refreshToken: string): void {
     if (!isBrowser()) return;
-    window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    storeSession(accessToken, refreshToken);
     notifyTokensChanged(accessToken);
   },
 
@@ -51,8 +72,9 @@ export const tokenStore = {
 
   clear(): void {
     if (!isBrowser()) return;
-    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    access = null;
+    selector = null;
+    window.localStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(USER_KEY);
     notifyTokensChanged(null);
   },

@@ -30,10 +30,13 @@ import { useSection } from "@/lib/i18n/sections/define";
 import { mediaText } from "@/lib/i18n/sections/media";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { localizedDescription } from "@/lib/localized-description";
+import { cn } from "@/lib/utils";
 import { seriesService } from "@/services/api/seriesService";
+import { seriesWatchlistKey } from "@/services/api/watchlistService";
 import type { SeriesListItem } from "@/types/series";
 import { HeroAnnouncer } from "./HeroAnnouncer";
-import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass } from "./hero-styles";
+import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "./hero-styles";
+import { HeroListButton, posterHeroArt } from "./PosterHero";
 import { isRecent } from "./media-data";
 
 interface EpisodeTarget {
@@ -44,6 +47,8 @@ interface EpisodeTarget {
   percent: number;
   title: string;
   minutesLeft: number;
+  seasonCount: number;
+  episodeCount: number;
 }
 
 /**
@@ -103,6 +108,8 @@ function useEpisodeTarget(seriesId: string, enabled: boolean, signedIn: boolean)
       percent,
       title: pick.title,
       minutesLeft: Math.max(1, Math.round((pick.duration * (100 - percent)) / 100)),
+      seasonCount: playerEpisodes.data.seasons.length,
+      episodeCount: flat.length,
     };
   }
 
@@ -116,6 +123,8 @@ function useEpisodeTarget(seriesId: string, enabled: boolean, signedIn: boolean)
       percent: 0,
       title: first.title,
       minutesLeft: first.duration,
+      seasonCount: new Set(episodes.data.map((episode) => episode.seasonNumber ?? 1)).size,
+      episodeCount: episodes.data.length,
     };
   }
   return null;
@@ -123,10 +132,9 @@ function useEpisodeTarget(seriesId: string, enabled: boolean, signedIn: boolean)
 
 /**
  * THE SERIES HUB HERO (MediaSeries.dc.html) — five featured series behind
- * the story pager. The main button reads "Resume S1 E3" (with a progress
+ * the story pager. The mobile button reads "Resume S1 E3" (with a progress
  * line) when the viewer has started the show, "Play S1 E1" otherwise, and
  * turns into the gold "Subscribe to watch" when the viewer can't watch.
- * No My List: the website's watchlist only holds movies.
  */
 export function SeriesHero({
   series,
@@ -162,6 +170,7 @@ export function SeriesHero({
   if (!show) return null;
 
   const isNew = isRecent(show.createdAt);
+  const hub = size === "hub";
   // The synopsis in the site's language (the other one when that is missing).
   const description = localizedDescription(show, language);
   const query = params.toString();
@@ -171,6 +180,15 @@ export function SeriesHero({
       ? m.resumeEpisode(target.season, target.episode)
       : m.playEpisode(target.season, target.episode)
     : t.browse.play;
+  const pager = count > 1 ? {
+    count,
+    index: safeIndex,
+    onSelect: setIndex,
+    onAdvance: () => setIndex((i) => (i + 1) % count),
+    paused: subscribeOpen,
+    label: label ?? m.featuredSeries,
+    itemLabel: (i: number) => s.slideOf(picks[i].title, i + 1, count),
+  } : null;
 
   return (
     <>
@@ -182,33 +200,45 @@ export function SeriesHero({
         <HeroShell
           size={size}
           imageUrl={show.coverUrl ?? show.posterUrl}
+          art={hub ? posterHeroArt(show) : undefined}
+          artLink={hub && (
+            <Link href={`/series/${show.id}`} aria-hidden tabIndex={-1} className="absolute inset-0" />
+          )}
           seed={show.title}
           artKey={show.id}
           label={label ?? m.featuredSeries}
           carousel={count > 1}
-          className={size === "hub" ? "app-media-hero app-media-hero-actions" : undefined}
-          copyClassName={size === "hub" ? "app-media-hero-copy" : undefined}
+          className={hub ? cn(
+            "app-media-hero app-hub-hero app-framed-hero app-linked-hero app-series-hero",
+            !show.coverUrl && "app-featured-poster",
+            pager && "app-external-pager",
+          ) : undefined}
+          copyClassName={hub ? "app-media-hero-copy" : undefined}
         >
-          <div>
-            <HeroTags>
+          <div className={hub ? "app-poster-copy relative desk:text-shadow-[0_2px_11px_#0006]" : undefined}>
+            <HeroTags className={hub ? "desk:justify-center" : undefined}>
               {isNew && <Tag kind="new">{s.newTag}</Tag>}
               {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
-              <span className={size === "hub" ? heroLabelClass : "text-sm leading-5 font-semibold text-fg-body"}>
-                {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
+              <span className="text-sm leading-5 font-semibold text-fg-body max-desk:text-[13px] max-desk:leading-[18px]">
+                {kicker ?? (hub && target?.resume ? m.continueWatching : isNew ? m.recentlyAdded : s.featured)}
               </span>
             </HeroTags>
-            <HeroTitle as={headingLevel} className={size === "detail" ? "text-[clamp(36px,3.8vw,56px)]" : heroTitleClass(show.title)}>
-              {show.title}
+            <HeroTitle as={headingLevel} className={hub
+              ? cn(phoneHeroTitleClass(show.title), "max-desk:mt-2.5", featuredTitleClass(show.title))
+              : "text-[clamp(36px,3.8vw,56px)]"}>
+              {hub ? <Link href={`/series/${show.id}`}>{show.title}</Link> : show.title}
             </HeroTitle>
-            <HeroMeta className={size === "hub" ? heroMetaClass : undefined}>
+            <HeroMeta className={hub ? cn(heroMetaClass, "desk:justify-center") : undefined}>
               {show.rating > 0 && <Rating value={show.rating} size="lg" />}
-              <span>{show.releaseYear}</span>
-              <span>{t.browse.episodeCount(show.episodeCount)}</span>
-              <span>{show.genre}</span>
+              {show.releaseYear > 0 && <span>{show.releaseYear}</span>}
+              <span className="max-desk:font-bold max-desk:text-fg">
+                {hub && target ? t.seriesDetail.seasonSummary(target.seasonCount, target.episodeCount) : t.browse.episodeCount(show.episodeCount)}
+              </span>
+              {show.genre && <span>{show.genre}</span>}
             </HeroMeta>
-            {size === "hub" && description && <HeroSynopsis className={heroSynopsisClass(description)}>{description}</HeroSynopsis>}
+            {hub && description && <HeroSynopsis className={cn(heroSynopsisClass(description), "desk:mx-auto desk:max-w-[58ch]")}>{description}</HeroSynopsis>}
           </div>
-          <HeroActions className={size === "detail" ? "mt-[22px]" : undefined}>
+          <HeroActions className={hub ? "app-hub-actions desk:hidden" : "mt-[22px]"}>
             {canWatch ? (
               <Link
                 href={target?.href ?? `/series/${show.id}`}
@@ -229,6 +259,7 @@ export function SeriesHero({
                 {t.movieDetail.subscribeToWatch}
               </Link>
             )}
+            {hub && <HeroListButton entry={seriesWatchlistKey(show.id)} />}
             <Link
               href={`/series/${show.id}`}
               aria-label={m.moreAbout(show.title)}
@@ -238,28 +269,26 @@ export function SeriesHero({
             </Link>
           </HeroActions>
           {canWatch && target?.resume && (
-            <div className="mt-4 flex max-w-[400px] items-center gap-3">
+            <div className={cn("mt-4 flex max-w-[400px] items-center gap-3", hub && "mx-auto max-desk:hidden")}>
               <span aria-hidden className="h-[3px] flex-1 rounded-[2px] bg-white/22">
                 <span className="block h-[3px] rounded-[2px] bg-crimson" style={{ width: `${target.percent}%` }} />
               </span>
-              <span className="shrink-0 text-[13px] leading-[18px] text-fg-muted tabular-nums">
+              <span className="max-w-3/4 truncate text-[13px] leading-[18px] text-fg-muted tabular-nums">
                 {m.episodeLeft(target.episode, target.title, target.minutesLeft)}
               </span>
             </div>
           )}
-          {count > 1 && (
-            <HeroPager
-              count={count}
-              index={safeIndex}
-              onSelect={setIndex}
-              onAdvance={() => setIndex((i) => (i + 1) % count)}
-              paused={subscribeOpen}
-              label={label ?? m.featuredSeries}
-              itemLabel={(i) => s.slideOf(picks[i].title, i + 1, count)}
-              className="mt-6"
-            />
+          {pager && (
+            <div className={hub ? "desk:hidden" : "contents"}>
+              <HeroPager {...pager} className="mt-6" />
+            </div>
           )}
         </HeroShell>
+        {hub && pager && (
+          <div className="hidden desk:flow-root">
+            <HeroPager {...pager} className="app-hero-pill-pager relative" />
+          </div>
+        )}
       </HeroAnnouncer>
       {isAuthenticated && <SubscribeDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />}
     </>

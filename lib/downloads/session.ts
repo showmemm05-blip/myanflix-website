@@ -2,7 +2,12 @@ import { tokenStore } from "@/lib/auth/token-store";
 import { sessionOwner } from "./policy";
 
 export function currentOwner() {
-  return sessionOwner(tokenStore.getAccessToken());
+  const owner = sessionOwner(tokenStore.getAccessToken());
+  const handle = tokenStore.getRefreshToken();
+  if (!handle) return null;
+  const key = "mf-offline-owner:" + handle;
+  if (owner && handle.startsWith("cookie.")) localStorage.setItem(key, owner);
+  return owner ?? (handle.startsWith("cookie.") ? localStorage.getItem(key) : null);
 }
 
 const prefix = "myanflix-download-expiry:";

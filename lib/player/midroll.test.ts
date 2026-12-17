@@ -17,7 +17,9 @@ type Midroll = typeof import("./midroll");
 // extension, which tsc does not allow in an `import` — so load it this way.
 const load = createRequire(import.meta.url);
 const WEB_PATH = "./midroll.ts";
-const PHONE_PATH = "../../../mobile/src/video/midroll.ts";
+const PHONE_PATH = existsSync(new URL("../../../myanflix-mobile/", import.meta.url))
+  ? "../../../myanflix-mobile/src/video/midroll.ts"
+  : "../../../mobile/src/video/midroll.ts";
 const phoneFile = new URL(PHONE_PATH, import.meta.url);
 // Only a whole checkout has the phone copy (the website's Docker context does not).
 const hasPhoneCopy = existsSync(phoneFile);

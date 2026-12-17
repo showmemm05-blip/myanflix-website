@@ -107,7 +107,7 @@ function Strip({ pathname, params }: { pathname: string; params: URLSearchParams
   const categoriesHref = categoriesChipHref(pathname, params);
 
   return (
-    <div className="mx-auto flex h-[52px] w-full max-w-[var(--mq-shell-width)] items-center justify-between px-gutter pb-1.5">
+    <div className="app-media-strip mx-auto flex h-[52px] w-full max-w-[var(--mq-shell-width)] items-center justify-between px-gutter pb-1.5">
       <Link href="/media" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center">
         <ChevronLeft size={22} aria-hidden />
       </Link>

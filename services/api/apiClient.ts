@@ -170,6 +170,10 @@ axiosClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   // (peak users, a title's comment thread) are web traffic too.
   config.headers.set(CLIENT_PLATFORM_HEADER, CLIENT_PLATFORM);
 
+  if (config.url?.startsWith("/auth/")) {
+    config.withCredentials = true;
+    config.headers.set("X-Myanflix-Session", "cookie");
+  }
   const skipAuth = (config as RequestOptions).skipAuth;
   if (!skipAuth) {
     const token = tokenStore.getAccessToken();
@@ -177,6 +181,12 @@ axiosClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   }
   return config;
 });
+
+// Serialize rotating the cookie across tabs as well as within one tab.
+async function withRefreshLock<T>(work: () => Promise<T>): Promise<T> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("myanflix-refresh", work) : work();
+}
 
 let refreshPromise: Promise<string | null> | null = null;
 
@@ -219,7 +229,7 @@ function toApiError(err: unknown): ApiError {
  * session, and the next attempt may well succeed.
  */
 export function refreshAccessToken(): Promise<string | null> {
-  refreshPromise ??= performRefresh().finally(() => {
+  refreshPromise ??= withRefreshLock(performRefresh).finally(() => {
     refreshPromise = null;
   });
   return refreshPromise;
@@ -250,7 +260,8 @@ async function performRefresh(): Promise<string | null> {
       `${API_BASE_URL}/auth/refresh`,
       { refreshToken },
       {
-        headers: { [CLIENT_PLATFORM_HEADER]: CLIENT_PLATFORM },
+        withCredentials: true,
+        headers: { [CLIENT_PLATFORM_HEADER]: CLIENT_PLATFORM, "X-Myanflix-Session": "cookie" },
         // A stalled refresh would hold every waiting request with it. A
         // timeout has no response, so it is not a refusal: the tokens are
         // kept and a status-0 error goes back (see the catch below).
@@ -301,6 +312,13 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   try {
+    if (!options.skipAuth && !tokenStore.getAccessToken() && tokenStore.getRefreshToken()) {
+      if (!(await refreshAccessToken())) {
+        tokenStore.clear();
+        notifyUnauthorized();
+        throw new ApiError("Your session has expired.", 401);
+      }
+    }
     const response = await axiosClient.request({ url: path, ...options });
     if (response.data?.success === false) {
       throw new ApiError(

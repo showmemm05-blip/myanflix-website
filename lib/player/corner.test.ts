@@ -17,7 +17,9 @@ type Corner = typeof import("./corner");
 // extension, which tsc does not allow in an `import` — so load it this way.
 const load = createRequire(import.meta.url);
 const WEB_PATH = "./corner.ts";
-const PHONE_PATH = "../../../mobile/src/video/corner.ts";
+const PHONE_PATH = existsSync(new URL("../../../myanflix-mobile/", import.meta.url))
+  ? "../../../myanflix-mobile/src/video/corner.ts"
+  : "../../../mobile/src/video/corner.ts";
 const phoneFile = new URL(PHONE_PATH, import.meta.url);
 // Only a whole checkout has the phone copy (the website's Docker context does not).
 const hasPhoneCopy = existsSync(phoneFile);

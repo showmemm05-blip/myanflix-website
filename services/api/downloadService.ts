@@ -11,7 +11,7 @@ interface Options {
   subtitles: Caption[];
 }
 interface Slots {
-  items: { movieId: string; deviceId: string }[];
+  items: { movieId: string; deviceId: string; movie: { title: string }; createdAt:string }[];
   limit: number;
 }
 

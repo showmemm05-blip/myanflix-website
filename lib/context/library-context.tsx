@@ -11,10 +11,10 @@ import { libraryText } from "@/lib/i18n/sections/library";
 import { watchlistService } from "@/services/api/watchlistService";
 
 interface LibraryContextValue {
-  isInWatchlist: (movieId: string) => boolean;
-  toggleWatchlist: (movieId: string) => void;
+  isInWatchlist: (entry: string) => boolean;
+  toggleWatchlist: (entry: string) => void;
   watchlistCount: number;
-  /** The saved movie ids in the order they were saved (empty for a guest). */
+  /** The saved title keys in the order they were saved (empty for a guest). */
   watchlistIds: readonly string[];
 }
 
@@ -41,11 +41,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   const isInWatchlist = useCallback(
-    (movieId: string) => isAuthenticated && watchlistIds.has(movieId),
+    (entry: string) => isAuthenticated && watchlistIds.has(entry),
     [isAuthenticated, watchlistIds],
   );
 
-  const toggleWatchlist = useCallback((movieId: string) => {
+  const toggleWatchlist = useCallback((entry: string) => {
     if (!isAuthenticated) {
       // Read the query at click time — this provider wraps the whole app, and
       // useSearchParams here would demand a Suspense boundary above it.
@@ -62,12 +62,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     const add = (id: string) => watchlistService.addToWatchlist(id);
     const remove = (id: string) => watchlistService.removeFromWatchlist(id);
     const l = pickSection(libraryText, language);
-    if (watchlistService.getWatchlistIds().includes(movieId)) {
-      remove(movieId);
+    if (watchlistService.getWatchlistIds().includes(entry)) {
+      remove(entry);
       // Undo puts the title straight back (the Library board's toast).
-      toast(l.removedFromList, { action: { label: l.undo, onClick: () => add(movieId) } });
+      toast(l.removedFromList, { action: { label: l.undo, onClick: () => add(entry) } });
     } else {
-      add(movieId);
+      add(entry);
       toast.success(l.addedToList);
     }
   }, [isAuthenticated, language, pathname, router, t]);

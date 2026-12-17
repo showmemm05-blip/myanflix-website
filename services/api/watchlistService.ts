@@ -1,11 +1,25 @@
 /** The backend has no watchlist model yet, so this is persisted client-side only (per-browser). */
 const WATCHLIST_KEY = "myanflix_watchlist";
 
+// Existing movie IDs stay unchanged. A series can share its ID with a movie.
+const SERIES_PREFIX = "series:";
+export const seriesWatchlistKey = (id: string) => SERIES_PREFIX + id;
+
+export function watchlistTarget(key: string) {
+  return key.startsWith(SERIES_PREFIX)
+    ? (["series", key.slice(SERIES_PREFIX.length)] as const)
+    : (["movie", key] as const);
+}
+
 function readIds(): Set<string> {
   if (typeof window === "undefined") return new Set();
   try {
     const raw = window.localStorage.getItem(WATCHLIST_KEY);
-    return new Set<string>(raw ? JSON.parse(raw) : []);
+    const entries: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(entries)) return new Set();
+    return new Set(entries.filter((entry): entry is string =>
+      typeof entry === "string" && /^(?:series:)?[a-zA-Z0-9_-]+$/.test(entry),
+    ));
   } catch {
     return new Set();
   }
@@ -61,15 +75,15 @@ export const watchlistService = {
     return EMPTY_IDS;
   },
 
-  addToWatchlist(movieId: string): void {
+  addToWatchlist(entry: string): void {
     const ids = readIds();
-    ids.add(movieId);
+    ids.add(entry);
     writeIds(ids);
   },
 
-  removeFromWatchlist(movieId: string): void {
+  removeFromWatchlist(entry: string): void {
     const ids = readIds();
-    ids.delete(movieId);
+    ids.delete(entry);
     writeIds(ids);
   },
 };

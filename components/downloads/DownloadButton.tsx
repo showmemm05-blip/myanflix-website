@@ -42,7 +42,7 @@ function QualityDialog({ owner, movie, onClose }: { owner: string; movie: Movie;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const available = supported();
-  const { data, isError, isPending } = useQuery({
+  const { data, isError, isPending, refetch } = useQuery({
     enabled: available,
     queryKey: ["web-download", owner, movie.id],
     gcTime: 0, retry: false,
@@ -54,7 +54,10 @@ function QualityDialog({ owner, movie, onClose }: { owner: string; movie: Movie;
       ]);
       const qualities = info.qualities.map((q) => q.label).filter(isQuality);
       const blocked = items.length >= limit && !items.some((x) => x.movieId === movie.id && x.deviceId === device);
-      return { saved: false as const, qualities, blocked, used: items.length, limit };
+      const slots = (await Promise.all(items.map(async (item) =>
+        item.deviceId !== device || !(await getItem(owner, item.movieId)) ? item : null
+      ))).filter((item) => item !== null);
+      return { saved: false as const, qualities, blocked, used: items.length, limit, slots };
     },
   });
   const qualities = data && !data.saved ? data.qualities : [];
@@ -89,6 +92,21 @@ function QualityDialog({ owner, movie, onClose }: { owner: string; movie: Movie;
       isPending ? <LoaderCircle className="animate-spin" /> : data.saved ? <p>{d.device}</p> :
         <div className="space-y-2">
           <p className="mb-4 text-sm text-fg-muted">{d.device} · {d.usage(data.used, data.limit)}</p>
+          {data.slots.length > 0 && <details className="mb-3 text-sm" open={blocked || undefined}>
+            <summary className="cursor-pointer text-fg-muted">{d.remote} ({data.slots.length})</summary>
+            {data.slots.map((slot) => <div key={slot.deviceId + slot.movieId} className="flex items-center justify-between gap-2 py-2">
+              <span className="min-w-0 truncate">{slot.movie.title} · {new Date(slot.createdAt).toLocaleDateString()}</span>
+              <button type="button" className="shrink-0 font-bold text-link" disabled={busy} onClick={async () => {
+                if (!window.confirm(slot.movie.title + "\n" + d.releaseConfirm)) return;
+                setBusy(true);
+                setError("");
+                try {
+                  await downloadService.release(slot.movieId, slot.deviceId);
+                  await refetch();
+                } catch { setError(d.failed); } finally { setBusy(false); }
+              }}>{d.release}</button>
+            </div>)}
+          </details>}
           {blocked ? <p role="alert">{d.limit}</p> : qualities.length === 0 ? <p>{d.unavailable}</p> :
             qualities.map((label) => <button key={label} type="button" aria-pressed={quality === label}
               onClick={() => setPicked(label)} disabled={busy}

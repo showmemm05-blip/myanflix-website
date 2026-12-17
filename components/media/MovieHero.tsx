@@ -4,11 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 
 import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import {
-  CheckIcon,
   CrownIcon,
   HeroActions,
   HeroMeta,
@@ -19,7 +18,6 @@ import {
   HeroTitle,
   InfoIcon,
   PlayIcon,
-  PlusIcon,
   Rating,
   Tag,
 } from "@/components/system";
@@ -28,7 +26,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { loginHref } from "@/lib/auth/return-to";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
-import { useLibrary } from "@/lib/context/library-context";
 import { useSubscription } from "@/lib/context/subscription-context";
 import { formatDuration } from "@/lib/format";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -38,7 +35,8 @@ import { localizedDescription } from "@/lib/localized-description";
 import { cn } from "@/lib/utils";
 import type { Movie } from "@/types/movie";
 import { HeroAnnouncer } from "./HeroAnnouncer";
-import { heroMetaClass, heroSynopsisClass, heroTitleClass } from "./hero-styles";
+import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "./hero-styles";
+import { HeroListButton, posterHeroArt } from "./PosterHero";
 import { isNewMovie } from "./media-data";
 
 /**
@@ -51,7 +49,8 @@ import { isNewMovie } from "./media-data";
  *    signed-in member, the sign-in page (coming back here) for a guest;
  *  - the tonal My List toggle and the square More info link.
  *
- * The pager fills over 8s, pauses on hover/focus, and moves on by itself
+ * You May Like uses the linked title and See all in place of the action row.
+ * The pager advances every 8s, pauses on hover/focus, and moves on by itself
  * (never under reduced motion). Screen readers hear the new slide only while
  * the hero is paused or moved by hand (HeroAnnouncer), never every 8s.
  */
@@ -77,7 +76,6 @@ export function MovieHero({
   const s = useSection(shellText);
   const { isAuthenticated } = useAuth();
   const { isSubscribed } = useSubscription();
-  const { isInWatchlist, toggleWatchlist } = useLibrary();
   const pathname = usePathname();
   const params = useSearchParams();
   const [index, setIndex] = useState(0);
@@ -95,7 +93,7 @@ export function MovieHero({
   const runtime = formatDuration(movie.duration);
   // The synopsis in the site's language (the other one when that is missing).
   const description = localizedDescription(movie, language);
-  const saved = isInWatchlist(movie.id);
+  const hub = size === "hub";
   const query = params.toString();
   const here = query ? `${pathname}?${query}` : pathname;
   const heroLabel = label ?? (recommendationsHref ? m.youMayLike : m.featuredMovies);
@@ -121,103 +119,106 @@ export function MovieHero({
       >
         <HeroShell
           size={size}
-          imageUrl={recommendationsHref ? movie.posterUrl ?? movie.coverUrl : movie.coverUrl ?? movie.posterUrl}
+          imageUrl={movie.coverUrl ?? movie.posterUrl}
+          art={hub ? posterHeroArt(movie) : undefined}
+          artLink={hub && (
+            <Link
+              href={`/movie/${movie.id}`}
+              aria-hidden
+              tabIndex={-1}
+              className={cn("absolute inset-0", !recommendationsHref && "desk:hidden")}
+            />
+          )}
           seed={movie.title}
           artKey={movie.id}
           label={heroLabel}
           carousel={count > 1}
           className={cn(
             "app-media-hero",
-            recommendationsHref && "max-desk:h-[min(640px,max(420px,68svh))]",
+            hub && "app-hub-hero app-framed-hero app-featured-movie",
+            hub && !movie.coverUrl && "app-featured-poster",
+            hub && recommendationsHref && "app-linked-hero",
+            recommendationsHref && pager && "app-external-pager",
           )}
-          copyClassName={cn(
-            "app-media-hero-copy",
-            recommendationsHref && "max-desk:bottom-5",
-          )}
+          copyClassName="app-media-hero-copy"
         >
-          {recommendationsHref && (
-            <Link href={`/movie/${movie.id}`} aria-label={m.moreAbout(movie.title)} className="app-recommend-art-link desk:hidden" />
-          )}
-          <div className="relative">
+          <div className={cn("app-poster-copy relative", hub && "desk:text-shadow-[0_2px_11px_#0006]")}>
+            <HeroTags className={cn(hub && "desk:justify-center", recommendationsHref && "desk:min-h-11 desk:px-36")}>
+              {isNew && <Tag kind="new">{s.newTag}</Tag>}
+              {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
+              <span className={cn(
+                "text-[13px] leading-[18px] font-semibold text-fg-body desk:text-sm desk:leading-5",
+                recommendationsHref && "max-desk:hidden",
+              )}>
+                {recommendationsHref ? m.youMayLike : kicker ?? (isNew ? m.recentlyAdded : s.featured)}
+              </span>
+            </HeroTags>
             {recommendationsHref && (
-              <div className="app-movie-hero-heading mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-base font-extrabold text-fg desk:flex desk:items-center desk:gap-2.5 desk:text-xl">
-                  <span aria-hidden className="hidden h-5 w-1 rounded-full bg-crimson desk:block" />
-                  {m.youMayLike}
-                </span>
-                <Link href={recommendationsHref} className="app-search-pill flex items-center gap-1.5 px-3 text-sm font-bold text-fg max-desk:min-h-9! desk:px-4 desk:text-base">
-                  {s.seeAll}<ArrowUpRight size={14} className="desk:size-4" aria-hidden />
+              <div className="app-movie-hero-heading flex flex-wrap items-center justify-between gap-2 desk:absolute desk:top-0 desk:right-0">
+                <span className="text-xs font-bold text-fg desk:hidden">{m.youMayLike}</span>
+                <Link href={recommendationsHref} className="app-search-pill flex items-center gap-1 text-[13px] font-semibold text-fg desk:gap-1.5 desk:px-4 desk:text-base desk:font-bold">
+                  {s.seeAll}
+                  <ChevronRight size={15} className="desk:hidden" aria-hidden />
+                  <ArrowUpRight size={16} className="max-desk:hidden" aria-hidden />
                 </Link>
               </div>
             )}
-            {!recommendationsHref && <HeroTags>
-              {isNew && <Tag kind="new">{s.newTag}</Tag>}
-              {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
-              <span className="text-sm leading-5 font-semibold text-fg-body">
-                {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
-              </span>
-            </HeroTags>}
             <HeroTitle
               as={headingLevel}
               className={cn(
                 size === "detail" && "text-[clamp(36px,3.8vw,56px)]",
-                recommendationsHref && heroTitleClass(movie.title),
+                hub && phoneHeroTitleClass(movie.title),
+                hub && (recommendationsHref ? "max-desk:mt-0" : "max-desk:mt-2.5"),
+                hub && featuredTitleClass(movie.title),
               )}
             >
               {recommendationsHref ? <Link href={`/movie/${movie.id}`}>{movie.title}</Link> : movie.title}
             </HeroTitle>
-            <HeroMeta className={recommendationsHref ? heroMetaClass : undefined}>
+            <HeroMeta className={hub ? cn(heroMetaClass, "desk:justify-center") : undefined}>
               {movie.rating > 0 && <Rating value={movie.rating} size="lg" />}
               <span>{movie.releaseYear}</span>
               {runtime && <span>{runtime}</span>}
               <span>{movie.genre}</span>
-              {movie.ageRating && <Tag kind="age">{AGE_RATING_LABELS[movie.ageRating]}</Tag>}
+              {movie.ageRating && <Tag kind="age" className={hub ? "max-desk:hidden" : undefined}>{AGE_RATING_LABELS[movie.ageRating]}</Tag>}
             </HeroMeta>
-            {size === "hub" && description && (
-              <HeroSynopsis className={recommendationsHref ? heroSynopsisClass(description) : undefined}>
+            {hub && description && (
+              <HeroSynopsis className={cn(heroSynopsisClass(description), "desk:mx-auto desk:max-w-[58ch]")}>
                 {description}
               </HeroSynopsis>
             )}
           </div>
-          {!recommendationsHref && <HeroActions className={cn(size === "detail" && "mt-[22px]")}>
-            {canWatch ? (
+          {!recommendationsHref && (
+            <HeroActions className={hub ? "app-hub-actions desk:justify-center" : "mt-[22px]"}>
+              {canWatch ? (
+                <Link
+                  href={`/player/${movie.id}`}
+                  aria-label={s.play(movie.title)}
+                  className={buttonVariants({ variant: "play", size: "hero" })}
+                >
+                  <PlayIcon size={20} />
+                  {t.browse.play}
+                </Link>
+              ) : isAuthenticated ? (
+                <Button variant="gold" size="hero" className="px-6" onClick={() => setSubscribeOpen(true)}>
+                  <CrownIcon size={18} />
+                  {t.movieDetail.subscribeToWatch}
+                </Button>
+              ) : (
+                <Link href={loginHref(here)} className={buttonVariants({ variant: "gold", size: "hero", className: "px-6" })}>
+                  <CrownIcon size={18} />
+                  {t.movieDetail.subscribeToWatch}
+                </Link>
+              )}
+              <HeroListButton entry={movie.id} />
               <Link
-                href={`/player/${movie.id}`}
-                aria-label={s.play(movie.title)}
-                className={buttonVariants({ variant: "play", size: "hero" })}
+                href={`/movie/${movie.id}`}
+                aria-label={m.moreAbout(movie.title)}
+                className={buttonVariants({ variant: "tonal", size: "icon-hero" })}
               >
-                <PlayIcon size={20} />
-                {t.browse.play}
+                <InfoIcon size={22} />
               </Link>
-            ) : isAuthenticated ? (
-              <Button variant="gold" size="hero" className="px-6" onClick={() => setSubscribeOpen(true)}>
-                <CrownIcon size={18} />
-                {t.movieDetail.subscribeToWatch}
-              </Button>
-            ) : (
-              <Link href={loginHref(here)} className={buttonVariants({ variant: "gold", size: "hero", className: "px-6" })}>
-                <CrownIcon size={18} />
-                {t.movieDetail.subscribeToWatch}
-              </Link>
-            )}
-            <Button
-              variant="tonal"
-              size="hero"
-              aria-pressed={saved}
-              onClick={() => toggleWatchlist(movie.id)}
-              className="px-[22px] text-base font-bold"
-            >
-              {saved ? <CheckIcon size={20} /> : <PlusIcon size={20} />}
-              {s.myList}
-            </Button>
-            <Link
-              href={`/movie/${movie.id}`}
-              aria-label={m.moreAbout(movie.title)}
-              className={buttonVariants({ variant: "tonal", size: "icon-hero" })}
-            >
-              <InfoIcon size={22} />
-            </Link>
-          </HeroActions>}
+            </HeroActions>
+          )}
           {recommendationsHref && pager ? <div className="desk:hidden">{pager}</div> : pager}
         </HeroShell>
         {recommendationsHref && pager && <div className="hidden desk:flow-root">{pager}</div>}

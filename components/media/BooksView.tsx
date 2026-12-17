@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "r
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { BookOpen } from "lucide-react";
+import { BookOpen, UserRound } from "lucide-react";
 
 import { BookCard, PersonDisc } from "@/components/cards";
 import { Artwork } from "@/components/system/Artwork";
@@ -23,7 +23,6 @@ import {
   HeroTags,
   HeroTitle,
   InfoIcon,
-  PeopleIcon,
   Row,
   RowStack,
   SearchIcon,
@@ -47,7 +46,7 @@ import type { PaginatedResponse } from "@/types/api";
 import type { Book, BookQuery, BookType } from "@/types/book";
 import { AllSectionHeader, HubSkeleton, InfiniteSentinel } from "./CatalogParts";
 import { HeroAnnouncer } from "./HeroAnnouncer";
-import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass, heroTitleSpacing } from "./hero-styles";
+import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass, heroTitleSpacing, phoneHeroTitleClass } from "./hero-styles";
 import { isRecent } from "./media-data";
 
 // The Categories overlay is closed until `?categories=` asks for it, so its
@@ -406,7 +405,7 @@ function BookHero({ books }: { books: Book[] }) {
 
   if (!book) return null;
 
-  const pct = progress.data ? Math.round(progress.data.progress) : 0;
+  const pct = progress.data ? Math.min(100, Math.max(0, Math.round(progress.data.progress))) : 0;
   const hasProgress = pct > 0;
   const reachedNumber = Number(chapters.data?.find((c) => c.id === reachedChapterId)?.number);
   const reachedChapter = Number.isFinite(reachedNumber) && reachedNumber > 0 ? reachedNumber : null;
@@ -415,109 +414,140 @@ function BookHero({ books }: { books: Book[] }) {
     : `/books/${book.id}`;
   const readText = hasProgress ? t.book.continueReading : t.book.startReading;
   const category = book.categories[0]?.name;
-  const languages = book.languages.map(languageLabel).join(" · ");
+  const languages = book.languages.map(languageLabel).join(", ");
+  const isNew = isRecent(book.createdAt);
+  const progressLabel = reachedChapter ? `${t.book.chapterOf(reachedChapter)} · ${s.percentRead(pct)}` : s.percentRead(pct);
+  const pager = count > 1 ? {
+    count,
+    index: safeIndex,
+    onSelect: setIndex,
+    onAdvance: () => setIndex((i) => (i + 1) % count),
+    label: m.featuredBooks,
+    itemLabel: (i: number) => s.slideOf(books[i].title, i + 1, count),
+  } : null;
 
   return (
     <HeroAnnouncer slides={count} announcement={s.slideOf(book.title, safeIndex + 1, count)}>
       <section
         aria-label={m.featuredBooks}
         aria-roledescription={count > 1 ? "carousel" : undefined}
-        className="app-media-hero app-media-hero-actions group/hero under-bar relative isolate h-[clamp(600px,56vw,820px)] overflow-hidden bg-ground"
+        className={cn(
+          "app-media-hero app-hub-hero app-framed-hero app-linked-hero app-books-hero group/hero under-bar relative isolate overflow-hidden bg-ground",
+          pager && "app-external-pager",
+        )}
       >
         <div key={book.id} aria-hidden className="mq-settle absolute inset-0">
-          <FallbackArt seed={book.title} variant="hero" />
+          <Artwork src={book.coverUrl} seed={book.title} variant="hero" sizes="100vw" zoomOnHover={false}
+            className="scale-110 blur-[28px] desk:brightness-60" />
         </div>
         <div aria-hidden className="absolute inset-0" style={{ background: "var(--mq-scrim-left)" }} />
         <div aria-hidden className="absolute inset-x-0 top-0 h-[220px]" style={{ background: "var(--mq-scrim-top)" }} />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: "var(--mq-scrim-bottom)" }} />
 
-        {/* The cover as a real book, on the right — desktop only. */}
-        <Link
-          key={`cover-${book.id}`}
-          href={`/books/${book.id}`}
-          aria-label={m.coverOf(book.title)}
-          className="app-book-hero-cover mq-rise absolute top-1/2 z-[1] block aspect-[5/7] w-[clamp(200px,18vw,280px)] -translate-y-[46%] overflow-hidden rounded-[4px_14px_14px_4px] bg-raised shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link max-desk:hidden"
-        >
-          <Artwork src={book.coverUrl} seed={book.title} variant="book" sizes="280px" priority zoomOnHover={false}>
-            <span aria-hidden className={cn(
-              "absolute top-[26px] right-[18px] left-[26px] line-clamp-4 text-[clamp(22px,2vw,30px)] font-black tracking-[-0.02em] wrap-anywhere text-white text-shadow-md",
-              heroTitleSpacing(book.title),
-            )}>
-              {book.title}
-            </span>
-            <span aria-hidden className="absolute right-[18px] bottom-[22px] left-[26px] text-xs leading-4 font-bold tracking-[0.1em] text-white/85 uppercase">
-              {book.author}
-            </span>
-          </Artwork>
-        </Link>
+        <Link href={`/books/${book.id}`} aria-hidden tabIndex={-1} className="absolute inset-0 max-desk:hidden" />
+        <div className="app-book-cover-stage desk:contents">
+          <Link
+            key={`cover-${book.id}`}
+            href={`/books/${book.id}`}
+            aria-label={m.coverOf(book.title)}
+            className="app-book-hero-cover mq-rise z-[1] block aspect-[5/7] overflow-hidden rounded-[4px_14px_14px_4px] bg-raised shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+          >
+            <Artwork src={book.coverUrl} seed={book.title} variant="book" sizes="280px" priority zoomOnHover={false}>
+              <span aria-hidden className={cn(
+                "absolute top-[10%] right-[9%] left-[12%] line-clamp-4 text-[clamp(18px,2vw,30px)] font-black tracking-[-0.02em] wrap-anywhere text-white text-shadow-md",
+                heroTitleSpacing(book.title),
+              )}>
+                {book.title}
+              </span>
+              <span aria-hidden className="absolute right-[9%] bottom-[9%] left-[12%] truncate text-xs leading-4 font-bold tracking-[0.1em] text-white/85 uppercase">
+                {book.author}
+              </span>
+            </Artwork>
+          </Link>
+        </div>
 
         <div
           key={`copy-${book.id}`}
-          className="app-media-hero-copy mq-rise absolute right-[45%] bottom-[clamp(40px,5vw,80px)] left-gutter max-w-[640px] max-desk:right-gutter"
+          className="app-media-hero-copy mq-rise"
         >
-          <div>
-            <HeroTags>
-              {isRecent(book.createdAt) && <Tag kind="new">{s.newTag}</Tag>}
+          <div className="app-book-info">
+            <HeroTags className="max-desk:justify-center">
+              {isNew && <Tag kind="new">{s.newTag}</Tag>}
               <Tag kind="age">{book.type === "PDF" ? t.book.formatPdf : t.book.formatEditor}</Tag>
               <span className={heroLabelClass}>
-                {safeIndex === 0 ? t.media.bookOfTheWeek : t.media.newBooks}
+                <span className="max-desk:hidden">{safeIndex === 0 ? t.media.bookOfTheWeek : t.media.newBooks}</span>
+                <span className="desk:hidden">{category || (isNew ? m.recentlyAdded : s.featured)}</span>
               </span>
             </HeroTags>
-            <HeroTitle className={heroTitleClass(book.title)}>{book.title}</HeroTitle>
-            <p className="mt-2.5 text-[17px] leading-6 text-fg-body desk:text-lg desk:font-medium">
-              {t.book.byAuthor(book.author)}
-            </p>
-            <HeroMeta className={cn("mt-2.5", heroMetaClass)}>
-              <span>{t.book.chapterCount(edition?.chapterCount ?? 0)}</span>
-              {category && <span>{category}</span>}
+            <HeroTitle className={cn(heroTitleClass(book.title), phoneHeroTitleClass(book.title), "max-desk:mt-2.5")}>
+              {book.title}
+            </HeroTitle>
+            {book.author && (
+              <p className="mt-2.5 text-lg leading-6 font-medium wrap-anywhere text-fg-body max-desk:hidden">
+                {t.book.byAuthor(book.author)}
+              </p>
+            )}
+            <HeroMeta className={cn("mt-2.5 max-desk:justify-center", heroMetaClass)}>
+              {book.author && (
+                <span className="flex items-center gap-1 font-bold wrap-anywhere text-fg desk:hidden">
+                  <UserRound size={16} aria-hidden />{book.author}
+                </span>
+              )}
+              <span className="max-desk:hidden">{t.book.chapterCount(edition?.chapterCount ?? 0)}</span>
+              {category && <span className="max-desk:hidden">{category}</span>}
               {languages && <span>{languages}</span>}
+              {!!edition?.readyChapterCount && <span className="desk:hidden">{t.book.chapterCount(edition.readyChapterCount)}</span>}
             </HeroMeta>
             {book.description && <HeroSynopsis className={heroSynopsisClass(book.description)}>{book.description}</HeroSynopsis>}
+            <HeroActions className="app-hub-actions desk:hidden">
+              <Link
+                href={readHref}
+                aria-label={m.titledAction(readText, book.title)}
+                className={buttonVariants({ variant: "play", size: "hero" })}
+              >
+                <BookOpen size={20} strokeWidth={1.75} aria-hidden />
+                <span className="min-w-0">
+                  {readText}
+                  {hasProgress && <span className="block text-xs font-semibold opacity-75 desk:hidden">{progressLabel}</span>}
+                </span>
+              </Link>
+              <Link href={`/books/${book.id}`} className={buttonVariants({ variant: "tonal", size: "hero", className: "px-[22px] text-base font-bold" })}>
+                <InfoIcon size={20} />
+                {t.book.details}
+              </Link>
+              {book.author && (
+                <Link
+                  href={authorHref(book.author)}
+                  aria-label={m.moreBy(book.author)}
+                  className={buttonVariants({ variant: "tonal", size: "icon-hero" })}
+                >
+                  <UserRound size={22} aria-hidden />
+                </Link>
+              )}
+            </HeroActions>
+            {hasProgress && (
+              <div className="mt-4 flex max-w-[400px] items-center gap-3 max-desk:hidden">
+                <span aria-hidden className="h-[3px] flex-1 rounded-[2px] bg-white/22">
+                  <span className="block h-[3px] rounded-[2px] bg-crimson" style={{ width: `${pct}%` }} />
+                </span>
+                <span className="shrink-0 text-[13px] leading-[18px] text-fg-muted tabular-nums">
+                  {progressLabel}
+                </span>
+              </div>
+            )}
           </div>
-          <HeroActions>
-            <Link
-              href={readHref}
-              aria-label={m.titledAction(readText, book.title)}
-              className={buttonVariants({ variant: "play", size: "hero" })}
-            >
-              <BookOpen size={20} strokeWidth={1.75} aria-hidden />
-              {readText}
-            </Link>
-            <Link href={`/books/${book.id}`} className={buttonVariants({ variant: "tonal", size: "hero", className: "px-[22px] text-base font-bold" })}>
-              <InfoIcon size={20} />
-              {t.book.details}
-            </Link>
-            <Link
-              href={authorHref(book.author)}
-              aria-label={m.moreBy(book.author)}
-              className={buttonVariants({ variant: "tonal", size: "icon-hero" })}
-            >
-              <PeopleIcon size={22} />
-            </Link>
-          </HeroActions>
-          {hasProgress && (
-            <div className="mt-4 flex max-w-[400px] items-center gap-3">
-              <span aria-hidden className="h-[3px] flex-1 rounded-[2px] bg-white/22">
-                <span className="block h-[3px] rounded-[2px] bg-crimson" style={{ width: `${pct}%` }} />
-              </span>
-              <span className="shrink-0 text-[13px] leading-[18px] text-fg-muted tabular-nums">
-                {reachedChapter ? `${t.book.chapterOf(reachedChapter)} · ${s.percentRead(pct)}` : s.percentRead(pct)}
-              </span>
+          {pager && (
+            <div className="desk:hidden">
+              <HeroPager {...pager} className="mt-6" />
             </div>
-          )}
-          {count > 1 && (
-            <HeroPager
-              count={count}
-              index={safeIndex}
-              onSelect={setIndex}
-              onAdvance={() => setIndex((i) => (i + 1) % count)}
-              label={m.featuredBooks}
-              itemLabel={(i) => s.slideOf(books[i].title, i + 1, count)}
-              className="mt-6"
-            />
           )}
         </div>
       </section>
+      {pager && (
+        <div className="hidden desk:flow-root">
+          <HeroPager {...pager} className="app-hero-pill-pager relative" />
+        </div>
+      )}
     </HeroAnnouncer>
   );
 }

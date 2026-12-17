@@ -1,6 +1,10 @@
 "use client";
 
-import { use, useMemo } from "react";
+import { useAuth } from "@/lib/context/auth-context";
+import { useSubscription } from "@/lib/context/subscription-context";
+import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
+import { loginHref } from "@/lib/auth/return-to";
+import { use, useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -43,7 +47,22 @@ export default function ReadBookPage({
   params: Promise<{ bookId: string }>;
 }) {
   const { bookId } = use(params);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isSubscribed, expiresAt, isLoading: checking } = useSubscription();
+  const [subscribe, setSubscribe] = useState(false);
+  const [expired, setExpired] = useState<string | null>(null);
+  useEffect(() => {
+    if (!expiresAt) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      const ms = Date.parse(expiresAt) - Date.now();
+      if (ms > 0) timer = setTimeout(check, Math.min(ms, 86400000));
+      else setExpired(expiresAt);
+    };
+    check();
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
   const searchParams = useSearchParams();
   const { data: book, isLoading } = useBook(bookId);
 
@@ -102,6 +121,20 @@ export default function ReadBookPage({
   // Waiting for the list here, not in the readers, is what lets a reader
   // mount already knowing its chapter — and stops the "nothing to read yet"
   // state from flashing over a book that is merely still loading.
+  if (authLoading || checking) return <PageLoader />;
+  if (!isAuthenticated || !isSubscribed || !expiresAt || expired === expiresAt) {
+    const mm = language === "mm";
+    return <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-ground px-gutter text-center">
+      <h1 className="text-2xl font-bold">{mm ? "စာဖတ်ရန် Premium လိုအပ်ပါတယ်" : "Read with Premium"}</h1>
+      {isAuthenticated ? <button className={buttonVariants({variant:"play",size:"cta"})} onClick={() => setSubscribe(true)}>
+        {mm ? "Premium ရယူရန်" : "Get Premium"}
+      </button> : <Link className={buttonVariants({variant:"play",size:"cta"})} href={loginHref('/read/'+bookId)}>
+        {mm ? "အကောင့်ဝင်ရန်" : "Sign in"}
+      </Link>}
+      <Link className="text-fg-muted" href={'/books/'+bookId}>{mm ? "စာအုပ်သို့ ပြန်သွားရန်" : "Back to book"}</Link>
+      {isAuthenticated && <SubscribeDialog open={subscribe} onOpenChange={setSubscribe} />}
+    </main>;
+  }
   if (isLoading || loadingChapters) return <PageLoader />;
 
   if (!book || !edition) {

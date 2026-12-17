@@ -38,6 +38,7 @@ export function HeroShell({
   imageUrl,
   seed,
   art,
+  artLink,
   artKey,
   label,
   carousel = false,
@@ -51,6 +52,8 @@ export function HeroShell({
   /** Fallback-scene seed — usually the title. */
   seed: string;
   art?: ReactNode;
+  /** A link above the scrims, behind the independently clickable hero controls. */
+  artLink?: ReactNode;
   artKey?: string;
   /** Accessible name of the hero region ("Featured", the title…). */
   label: string;
@@ -90,6 +93,7 @@ export function HeroShell({
       <div aria-hidden className="absolute inset-0" style={{ background: "var(--mq-scrim-left)" }} />
       <div aria-hidden className="absolute inset-x-0 top-0 h-[220px]" style={{ background: "var(--mq-scrim-top)" }} />
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-[46%]" style={{ background: "var(--mq-scrim-bottom)" }} />
+      {artLink}
 
       <div
         key={artKey ? `copy-${artKey}` : undefined}
