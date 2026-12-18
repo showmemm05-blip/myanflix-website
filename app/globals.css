@@ -512,6 +512,14 @@
 }
 
 /* Burmese is never letter-spaced and needs more leading for stacked marks. */
+.text-title:lang(my),
+.text-section-title:lang(my) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+.text-card-title:lang(my) {
+  line-height: 24px;
+}
 :root:lang(my) .text-kicker,
 :root:lang(my) .text-overline,
 [lang="my"] .text-kicker,

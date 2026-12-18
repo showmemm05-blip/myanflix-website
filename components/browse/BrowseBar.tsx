@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { ChevronLeftIcon, CloseIcon, GridComfortableIcon, GridCompactIcon, SearchIcon } from "@/components/system/icons";
+import { GridComfortableIcon, GridCompactIcon } from "@/components/system/icons";
 import { SEARCH_MIN_LENGTH } from "@/hooks/use-search-term";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { searchText } from "@/lib/i18n/sections/search";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { cn } from "@/lib/utils";
+import { MediaSearchField } from "./MediaSearchField";
 import type { GridDensity } from "./PosterGrid";
 import { SearchSuggestions, suggestKey, type SearchSuggestionsHandle } from "./SearchSuggestions";
 
@@ -21,30 +22,13 @@ export const BROWSE_TABS: BrowseTab[] = ["movies", "series", "books"];
 /** The round, focus-ringed look every small control on this page shares. */
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 
-/**
- * THE SEARCH HEADER (Search / SearchResults boards).
- *
- * One block at the top of the browse surface: an optional heading, the search
- * field, a helper line, and the scope tabs (Movies · Series · Books ·
- * Music SOON) as white/raised chips.
- *
- * `size="hero"` is the Search page before a search runs — a 68px field
- * (56px on phones). `size="compact"` is the results view and the /media
- * catalog — a 56px field, with a Back button when `onBack` is given. It is
- * the SAME input element in both sizes, so typing never loses focus when the
- * page turns from "search" into "results" under the user's fingers.
- *
- * Movies get the suggestion panel under the field (arrow keys, Enter,
- * Escape — the input forwards its keys to it).
- */
+/** Scoped media search keeps the movie suggestion panel and keyboard controls. */
 export function BrowseBar({
   tab,
   onTabChange,
   tabs: allowedTabs = BROWSE_TABS,
   search,
   onSearchChange,
-  size = "compact",
-  intro,
   onBack,
   allHref,
   tabCounts,
@@ -62,9 +46,6 @@ export function BrowseBar({
   tabs?: BrowseTab[];
   search: string;
   onSearchChange: (value: string) => void;
-  size?: "hero" | "compact";
-  /** Rendered above the field (the Search page's title + subtitle). */
-  intro?: ReactNode;
   /** Shows the round Back button before the field (results view). */
   onBack?: () => void;
   /** Links from a scoped search back to cross-catalogue results. */
@@ -98,10 +79,7 @@ export function BrowseBar({
   const { t } = useLanguage();
   const sx = useSection(searchText);
   const s = useSection(shellText);
-  const hero = size === "hero";
   const hintId = useId();
-  const inputId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Books included: the books grid honours the search term. Music has nothing
   // to search yet, but the field stays (the board keeps it; typing there is
@@ -132,127 +110,49 @@ export function BrowseBar({
   };
 
   return (
-    <section
-      aria-label={hero ? undefined : s.search}
-      className={cn(
-        "app-browse-bar relative z-10 px-gutter",
-        hero ? "pt-[clamp(28px,3.4vw,52px)]" : "pt-[clamp(20px,2.4vw,32px)]",
-      )}
-    >
-      {intro}
-
-      <div
-        role="search"
-        className={cn("app-browse-field-row flex items-center gap-2", hero ? "mt-6 max-w-[960px]" : "max-w-[840px]")}
-      >
-        {onBack ? (
-          <button
-            type="button"
-            onClick={() => {
-              onBack();
-              // The button disappears with the results view — keep the caret in the field.
-              inputRef.current?.focus();
-            }}
-            aria-label={sx.backToSearch}
-            className={cn(
-              "app-browse-back flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-tonal-faint text-fg transition-colors duration-150 hover:bg-tonal-soft",
-              FOCUS,
-            )}
-          >
-            <ChevronLeftIcon size={22} />
-          </button>
-        ) : hero ? (
-          <Link href="/media" aria-label={t.common.back}
-            className={cn("app-browse-back flex size-11 shrink-0 items-center justify-center rounded-full text-fg desk:hidden", FOCUS)}>
-            <ChevronLeftIcon size={22} />
-          </Link>
-        ) : null}
-
-        <div ref={searchWrapRef} className="relative min-w-0 flex-1">
-          <label htmlFor={inputId} className="sr-only">
-            {placeholder}
-          </label>
-          {/* The field's own glyph doubles as its progress indicator: the
-              search icon pulses while a search is on its way. */}
-          <SearchIcon
-            size={hero ? 24 : 22}
-            aria-hidden
-            className={cn(
-              "pointer-events-none absolute top-1/2 -translate-y-1/2 transition-colors duration-150",
-              hero ? "left-5 max-desk:left-4" : "left-[18px]",
-              isSearching ? "animate-pulse text-link" : "text-fg-faint",
-            )}
-          />
-          <input
-            ref={inputRef}
-            id={inputId}
-            type="search"
-            autoComplete="off"
-            enterKeyHint="search"
-            value={search}
-            onChange={(e) => {
-              onSearchChange(e.target.value);
-              setSuggestOpen(true);
-            }}
-            onFocus={() => {
-              const current = search.trim();
-              const alreadyShown =
-                Boolean(settledTerm) &&
-                current === settledTerm &&
-                queryClient.getQueryData(suggestKey(current)) === undefined;
-              if (!alreadyShown) setSuggestOpen(true);
-            }}
-            onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === "Enter") commit();
-              // Arrows/Enter/Escape go to the panel first; Escape only
-              // clears the field once the panel is already gone.
-              if (suggestRef.current?.handleKeyDown(e)) return;
-              if (e.key === "Escape" && search.length > 0) {
-                e.preventDefault();
-                onSearchChange("");
-              }
-            }}
-            onBlur={(e) => {
-              // Leaving the field for anything but the panel itself counts as
-              // having searched for what's in it.
-              if (!searchWrapRef.current?.contains(e.relatedTarget as Node | null)) commit();
-            }}
-            placeholder={placeholder}
-            aria-busy={isSearching}
-            aria-describedby={isTooShort ? hintId : undefined}
-            role={suggestable ? "combobox" : undefined}
-            aria-autocomplete={suggestable ? "list" : undefined}
-            aria-expanded={suggestable ? suggestExpanded : undefined}
-            aria-controls={suggestable ? listboxId : undefined}
-            aria-activedescendant={suggestable ? (activeOptionId ?? undefined) : undefined}
-            className={cn(
-              "app-browse-input block w-full min-w-0 rounded-[12px] border-0 bg-raised font-semibold text-fg outline-none transition-shadow duration-150",
-              "placeholder:font-medium placeholder:text-fg-faint focus:shadow-[inset_0_0_0_1.5px_var(--mq-crimson)]",
-              "[&::-webkit-search-cancel-button]:hidden",
-              hero
-                ? "h-[68px] pr-16 pl-[60px] text-[20px] max-desk:h-14 max-desk:rounded-[14px] max-desk:pl-[52px] max-desk:text-[17px]"
-                : "h-14 pr-[60px] pl-[54px] text-[18px] max-desk:text-[17px]",
-              suggestExpanded && "shadow-[inset_0_0_0_1.5px_var(--mq-crimson)]",
-            )}
-          />
-          {search.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                onSearchChange("");
-                inputRef.current?.focus();
-              }}
-              aria-label={t.browse.clearSearch}
-              className={cn(
-                "absolute top-1/2 right-2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent",
-                FOCUS,
-              )}
-            >
-              <span className="flex size-[26px] items-center justify-center rounded-full bg-tonal text-fg">
-                <CloseIcon size={14} strokeWidth={2.2} />
-              </span>
-            </button>
-          )}
+    <section aria-label={s.search} className="relative z-10 px-gutter">
+      <div role="search">
+        <MediaSearchField
+          anchorRef={searchWrapRef}
+          value={search}
+          onBack={onBack}
+          onClear={() => onSearchChange("")}
+          onChange={(e) => {
+            onSearchChange(e.target.value);
+            setSuggestOpen(true);
+          }}
+          onFocus={() => {
+            const current = search.trim();
+            const alreadyShown =
+              Boolean(settledTerm) &&
+              current === settledTerm &&
+              queryClient.getQueryData(suggestKey(current)) === undefined;
+            if (!alreadyShown) setSuggestOpen(true);
+          }}
+          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            if (e.key === "Enter") commit();
+            // Arrows/Enter/Escape go to the panel first; Escape only
+            // clears the field once the panel is already gone.
+            if (suggestRef.current?.handleKeyDown(e)) return;
+            if (e.key === "Escape" && search.length > 0) {
+              e.preventDefault();
+              onSearchChange("");
+            }
+          }}
+          onBlur={(e) => {
+            // Leaving the field for anything but the panel itself counts as
+            // having searched for what's in it.
+            if (!searchWrapRef.current?.contains(e.relatedTarget as Node | null)) commit();
+          }}
+          placeholder={placeholder}
+          aria-busy={isSearching}
+          aria-describedby={isTooShort ? hintId : undefined}
+          role={suggestable ? "combobox" : undefined}
+          aria-autocomplete={suggestable ? "list" : undefined}
+          aria-expanded={suggestable ? suggestExpanded : undefined}
+          aria-controls={suggestable ? listboxId : undefined}
+          aria-activedescendant={suggestable ? (activeOptionId ?? undefined) : undefined}
+        >
           {suggestable && (
             <SearchSuggestions
               ref={suggestRef}
@@ -270,7 +170,7 @@ export function BrowseBar({
               }}
             />
           )}
-        </div>
+        </MediaSearchField>
       </div>
 
       {isTooShort && (
@@ -284,8 +184,8 @@ export function BrowseBar({
       )}
 
       {allowedTabs.length > 1 && (
-        <div className={cn("flex items-center gap-2", hero ? "mt-3.5" : "mt-4")}>
-          {allHref && <Link href={allHref} className="app-search-pill flex h-9 min-h-0 shrink-0 items-center px-4 text-sm font-bold">
+        <div className="mq-rail mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+          {allHref && <Link href={allHref} className="app-scope-chip app-search-pill flex h-9 shrink-0 items-center px-4 text-sm font-bold">
             {t.search.all}
           </Link>}
           <ScopeTabs
@@ -296,7 +196,6 @@ export function BrowseBar({
             onChange={onTabChange}
             label={tabsLabel}
             controlsId={controlsId}
-            className={allHref ? "mx-0 min-w-0 px-0" : undefined}
           />
         </div>
       )}
@@ -316,7 +215,6 @@ function ScopeTabs({
   onChange,
   label,
   controlsId,
-  className,
 }: {
   tabs: BrowseTab[];
   tab: BrowseTab;
@@ -325,7 +223,6 @@ function ScopeTabs({
   onChange: (tab: BrowseTab) => void;
   label: string;
   controlsId?: string;
-  className?: string;
 }) {
   const sx = useSection(searchText);
   const s = useSection(shellText);
@@ -348,7 +245,7 @@ function ScopeTabs({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("mq-rail -mx-gutter flex items-center gap-2 overflow-x-auto px-gutter", className)}
+      className="flex shrink-0 items-center gap-2"
     >
       {tabs.map((value, index) => {
         const on = value === tab;
@@ -372,9 +269,9 @@ function ScopeTabs({
             onClick={() => onChange(value)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
-              "app-scope-chip mq-snap inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border-0 pl-4 text-sm whitespace-nowrap transition-colors duration-150",
+              "app-scope-chip inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full pl-4 text-sm whitespace-nowrap transition-colors duration-150",
               hasCount || soon ? "pr-2" : "pr-4",
-              on ? "bg-play font-extrabold text-ink" : "bg-raised font-semibold text-fg hover:bg-raised-hover",
+              on ? "bg-play font-extrabold text-ink" : "app-search-pill font-bold",
               FOCUS,
             )}
           >

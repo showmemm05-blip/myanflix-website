@@ -15,6 +15,8 @@ export interface Actor {
 }
 
 export interface ActorSearchQuery {
+  /** Filter by published credits before paging through the cast. */
+  credits?: "movies" | "series";
   /** Matches on name, contains-insensitive. */
   search?: string;
   page?: number;
@@ -33,10 +35,14 @@ export const actorService = {
     });
   },
 
+  fetchActor(id: string, options: RequestSignalOptions = {}) {
+    return apiClient.get<Actor>(`/actors/${encodeURIComponent(id)}`, options);
+  },
+
   /** Resolves one actor — used to turn a URL-only actorIds deep link back into names for the pills. */
   async getActor(id: string): Promise<Actor | null> {
     try {
-      return await apiClient.get<Actor>(`/actors/${id}`);
+      return await actorService.fetchActor(id);
     } catch {
       // A deleted actor in an old link is silently dropped, not an error page.
       return null;

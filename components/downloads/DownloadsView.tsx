@@ -140,10 +140,10 @@ function Library({ owner, expiry }: { owner: string; expiry: number }) {
   const groups = showReady ? [ready] : [active, ready];
   const control = "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-tonal text-fg hover:bg-raised disabled:opacity-40";
   return <AppShell>
-    <div className="app-content-width max-w-[1080px] space-y-5 py-4 desk:py-8">
+    <div className="app-content-width space-y-5 py-4 desk:py-8">
       <header className="flex items-center gap-3">
         <Link href="/profile" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center"><ChevronLeft size={22} /></Link>
-        <h1 className="text-xl font-black desk:text-title">{d.title}</h1>
+        <h1 className="text-title">{d.title}</h1>
       </header>
       <div className="flex gap-1 rounded-full bg-surface p-1 desk:w-fit">
         {[d.active, d.completed].map((label, i) => <button type="button" key={label}
@@ -158,10 +158,11 @@ function Library({ owner, expiry }: { owner: string; expiry: number }) {
       {!items && !error && <PageLoader />}
       {items && groups.every((group) => !group.length) && <div className="rounded-2xl bg-surface px-4 py-14 text-center">
         <Download className="mx-auto mb-4 text-fg-muted" />
-        <h2 className="font-bold">{d.empty}</h2><p className="mt-2 text-sm text-fg-muted">{d.emptyBody}</p>
+        <h2 className="text-section-title">{d.empty}</h2>
+        <p className="mt-2 text-body-muted">{d.emptyBody}</p>
       </div>}
       {groups.map((group) => group.length > 0 && <section key={group[0].state === "ready" ? "ready" : "active"}>
-        {!showReady && group === ready && <h2 className="mb-3 text-lg font-black">{d.completed}</h2>}
+        {!showReady && group === ready && <h2 className="mb-3 text-section-title">{d.completed}</h2>}
         <div className="grid gap-3 desk:grid-cols-2">
           {group.map((item) => {
             const done = item.state === "ready";

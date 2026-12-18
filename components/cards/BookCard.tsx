@@ -98,7 +98,7 @@ function BookCardImpl({
       )}
       <span
         className={cn(
-          "block truncate text-[15px] leading-5 font-bold text-fg transition-colors duration-150 group-hover/card:text-link",
+          "block truncate text-card-title text-fg transition-colors duration-150 group-hover/card:text-link",
           overline ? "mt-0.5" : "mt-2.5",
         )}
       >

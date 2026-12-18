@@ -12,7 +12,7 @@ export function MusicView() {
 
   return (
     <section aria-labelledby="h-music"
-      className="under-bar relative isolate flex min-h-[clamp(520px,46vw,680px)] items-end overflow-hidden bg-ground px-gutter pb-[clamp(40px,5vw,80px)]">
+      className="app-music-hero under-bar relative isolate flex min-h-[clamp(520px,46vw,680px)] items-end overflow-hidden bg-ground px-gutter pb-[clamp(40px,5vw,80px)]">
       <MusicArt />
       <div aria-hidden className="absolute inset-0" style={{ background: "var(--mq-scrim-left)" }} />
       <div aria-hidden className="absolute inset-x-0 top-0 h-[220px]" style={{ background: "var(--mq-scrim-top)" }} />

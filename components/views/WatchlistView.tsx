@@ -63,7 +63,7 @@ export function WatchlistView({ titles, isLoading, isError, onRetry, onRemove }:
   return (
     <>
       <LibraryHeader title={shell.myList} aside={!isLoading && total > 0 ? lib.titlesSaved(total) : undefined} />
-      <div className="px-gutter pt-5">
+      <div className="app-content-width pt-5">
         {isLoading ? (
           <CardGrid kind="posters" aria-label={lib.loadingLibrary}>
             {Array.from({ length: 7 }, (_, index) => <span key={index} className="mq-skeleton block aspect-2/3 rounded-[10px]" />)}

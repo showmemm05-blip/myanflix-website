@@ -204,73 +204,77 @@ export function LuckyNumbers({ id }: { id: string }) {
   }
 
   return (
-    <div className="app-content-width app-hub mq-rise max-w-[624px] max-desk:flex max-desk:min-h-svh max-desk:flex-col max-desk:pb-0!">
-      <LuckyHeader back={DRAW_PATH} balance={balance} />
-      {isLoading ? <div className="mq-skeleton h-48 rounded-[18px]" />
-        : !user ? <Link className="app-search-pill inline-flex items-center px-4 text-sm font-bold"
-          href={`/login?next=${encodeURIComponent(`${DRAW_PATH}/${id}`)}`}>{t.nav.signIn}</Link>
-        : !draw ? detail.isError ? <ErrorState title={t.common.somethingWentWrong} onRetry={() => void detail.refetch()} /> : <div className="mq-skeleton h-48 rounded-[18px]" />
-        : <>
-          <PrizeSummary draw={draw} />
-          {draw.status === "active" ? (
-            <>
-              <TicketNumberBoard draw={draw} selected={selected} sold={sold} toggle={toggle} busy={buy.isPending} />
-              <div className="sticky bottom-0 z-10 mt-auto rounded-t-[16px] border border-gold/18 bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-                {(message || warning) && <p role="status" className="mb-2 text-sm text-gold">{message || warning}</p>}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs text-fg-muted">{labels.ticketsPicked(picked.length)}</p>
-                    <strong className="text-lg text-gold nums">{formatKyat(total)}</strong>
+    <div className="app-hub mq-rise max-desk:flex max-desk:min-h-svh max-desk:flex-col max-desk:pb-0!">
+      <div className="app-content-width">
+        <LuckyHeader back={DRAW_PATH} balance={balance} />
+      </div>
+      <div className="app-content-width max-w-[624px] max-desk:flex max-desk:flex-1 max-desk:flex-col">
+        {isLoading ? <div className="mq-skeleton h-48 rounded-[18px]" />
+          : !user ? <Link className="app-search-pill inline-flex items-center px-4 text-sm font-bold"
+            href={`/login?next=${encodeURIComponent(`${DRAW_PATH}/${id}`)}`}>{t.nav.signIn}</Link>
+          : !draw ? detail.isError ? <ErrorState title={t.common.somethingWentWrong} onRetry={() => void detail.refetch()} /> : <div className="mq-skeleton h-48 rounded-[18px]" />
+          : <>
+            <PrizeSummary draw={draw} />
+            {draw.status === "active" ? (
+              <>
+                <TicketNumberBoard draw={draw} selected={selected} sold={sold} toggle={toggle} busy={buy.isPending} />
+                <div className="sticky bottom-0 z-10 mt-auto rounded-t-[16px] border border-gold/18 bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+                  {(message || warning) && <p role="status" className="mb-2 text-sm text-gold">{message || warning}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-fg-muted">{labels.ticketsPicked(picked.length)}</p>
+                      <strong className="text-lg text-gold nums">{formatKyat(total)}</strong>
+                    </div>
+                    <Button variant="gold" size="cta" disabled={!picked.length || buy.isPending} onClick={() => setReview(true)}>{labels.reviewTickets}</Button>
                   </div>
-                  <Button variant="gold" size="cta" disabled={!picked.length || buy.isPending} onClick={() => setReview(true)}>{labels.reviewTickets}</Button>
                 </div>
-              </div>
-              <MoneyDialog open={review} onOpenChange={(open) => { if (!confirming.current) setReview(open); }} size="sm">
-                <MoneyDialogHeader title={labels.reviewTickets} subtitle={labels.ticketsPicked(picked.length)} closeDisabled={buy.isPending} />
-                <MoneyDialogBody className="gap-3 max-desk:gap-3">
-                  <ul className="flex flex-wrap gap-2">
-                    {picked.map((number) => {
-                      const label = ticketLabel(number, draw.last);
-                      return (
-                        <li key={number}>
-                          <button type="button" disabled={buy.isPending} onClick={() => toggle(number)} aria-label={labels.removeTicket(label)}
-                            className="flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-gold/12 px-2 text-sm font-bold text-gold nums">
-                            #{label}<X size={14} aria-hidden />
-                          </button>
-                        </li>
-                      );
-                    })}
+                <MoneyDialog open={review} onOpenChange={(open) => { if (!confirming.current) setReview(open); }} size="sm">
+                  <MoneyDialogHeader title={labels.reviewTickets} subtitle={labels.ticketsPicked(picked.length)} closeDisabled={buy.isPending} />
+                  <MoneyDialogBody className="gap-3 max-desk:gap-3">
+                    <ul className="flex flex-wrap gap-2">
+                      {picked.map((number) => {
+                        const label = ticketLabel(number, draw.last);
+                        return (
+                          <li key={number}>
+                            <button type="button" disabled={buy.isPending} onClick={() => toggle(number)} aria-label={labels.removeTicket(label)}
+                              className="flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-gold/12 px-2 text-sm font-bold text-gold nums">
+                              #{label}<X size={14} aria-hidden />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <dl className="space-y-2 border-t border-hairline pt-3 text-sm">
+                      <div className="flex items-center justify-between gap-2"><dt>{labels.reviewTotal}</dt><dd className="font-bold text-gold nums">{formatKyat(total)}</dd></div>
+                      {balance !== undefined && balance >= total && (
+                        <div className="flex items-center justify-between gap-2"><dt>{labels.afterPurchase}</dt><dd className="text-fg-muted nums">{formatKyat(balance - total)}</dd></div>
+                      )}
+                    </dl>
+                    {(message || warning) && <p role="status" className="text-sm text-gold">{message || warning}</p>}
+                  </MoneyDialogBody>
+                  <MoneyDialogFooter>
+                    <Button variant="gold" size="block" disabled={!canBuy} busy={buy.isPending} onClick={confirmPurchase}>
+                      <Check aria-hidden />{labels.buyTickets}
+                    </Button>
+                  </MoneyDialogFooter>
+                </MoneyDialog>
+              </>
+            ) : (
+              <section className="mt-4 rounded-[16px] border border-gold/18 bg-surface p-4">
+                <h2 className="text-section-title">
+                  {draw.winningNumber === null ? labels.salesEnded : labels.winningTicket}
+                </h2>
+                {draw.winningNumber !== null && <p className="mt-2 text-4xl font-black text-gold nums">#{ticketLabel(draw.winningNumber, draw.last)}</p>}
+                {draw.drawnAt && <p className="mt-2 text-sm text-fg-muted">{drawDate(draw.drawnAt, language)}</p>}
+                {(draw.owned?.length ?? 0) > 0 && (
+                  <ul className="mt-4 flex flex-wrap gap-2">
+                    {draw.owned?.map((number) => <li key={number} className="rounded-md bg-gold/10 px-2 py-1 text-sm font-bold text-gold">#{ticketLabel(number, draw.last)}</li>)}
                   </ul>
-                  <dl className="space-y-2 border-t border-hairline pt-3 text-sm">
-                    <div className="flex items-center justify-between gap-2"><dt>{labels.reviewTotal}</dt><dd className="font-bold text-gold nums">{formatKyat(total)}</dd></div>
-                    {balance !== undefined && balance >= total && (
-                      <div className="flex items-center justify-between gap-2"><dt>{labels.afterPurchase}</dt><dd className="text-fg-muted nums">{formatKyat(balance - total)}</dd></div>
-                    )}
-                  </dl>
-                  {(message || warning) && <p role="status" className="text-sm text-gold">{message || warning}</p>}
-                </MoneyDialogBody>
-                <MoneyDialogFooter>
-                  <Button variant="gold" size="block" disabled={!canBuy} busy={buy.isPending} onClick={confirmPurchase}>
-                    <Check aria-hidden />{labels.buyTickets}
-                  </Button>
-                </MoneyDialogFooter>
-              </MoneyDialog>
-            </>
-          ) : (
-            <section className="mt-4 rounded-[16px] border border-gold/18 bg-surface p-4">
-              <h2 className="text-section-title">
-                {draw.winningNumber === null ? labels.salesEnded : labels.winningTicket}
-              </h2>
-              {draw.winningNumber !== null && <p className="mt-2 text-4xl font-black text-gold nums">#{ticketLabel(draw.winningNumber, draw.last)}</p>}
-              {draw.drawnAt && <p className="mt-2 text-sm text-fg-muted">{drawDate(draw.drawnAt, language)}</p>}
-              {(draw.owned?.length ?? 0) > 0 && (
-                <ul className="mt-4 flex flex-wrap gap-2">
-                  {draw.owned?.map((number) => <li key={number} className="rounded-md bg-gold/10 px-2 py-1 text-sm font-bold text-gold">#{ticketLabel(number, draw.last)}</li>)}
-                </ul>
-              )}
-            </section>
-          )}
-        </>}
+                )}
+              </section>
+            )}
+          </>}
+      </div>
     </div>
   );
 }

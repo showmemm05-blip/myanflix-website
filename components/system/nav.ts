@@ -52,7 +52,7 @@ export function activeShellTab(pathname: string): ShellTab | null {
 
 /** On phones, these screens render their own header and Back control. */
 export function hasPhoneScreenHeader(pathname: string): boolean {
-  return under(pathname, "/profile", "/watchlist", "/watch-history", "/downloads", "/notifications", "/transactions", "/media/movies/recommended", "/media/categories") ||
+  return under(pathname, "/profile", "/watchlist", "/watch-history", "/downloads", "/notifications", "/transactions", "/media/movies/recommended", "/media/series/recommended", "/media/categories", "/search/series/actors") ||
     /^\/(movie|series|books)\/[^/]+$/.test(pathname) ||
     (pathname !== "/lottery" && under(pathname, "/lottery"));
 }

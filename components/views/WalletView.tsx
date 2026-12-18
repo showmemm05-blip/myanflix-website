@@ -88,12 +88,9 @@ export function WalletView(props: WalletViewProps) {
           <div className="absolute inset-x-0 bottom-0 h-1/2" style={{ background: "var(--mq-scrim-bottom)" }} />
         </div>
 
-        <div className="mq-rise relative mx-auto grid w-full max-w-[640px] gap-y-6 px-gutter pt-[calc(var(--shell-bar-h)+clamp(24px,5vw,44px))] desk:max-w-[calc(1120px+2*var(--mq-gutter))] desk:grid-cols-[minmax(0,1fr)_auto] desk:items-end desk:gap-x-[clamp(16px,4vw,48px)] desk:pb-[clamp(28px,3.6vw,48px)]">
+        <div className="app-content-width mq-rise relative grid gap-y-6 pt-[calc(var(--shell-bar-h)+clamp(24px,5vw,44px))] desk:grid-cols-[minmax(0,1fr)_auto] desk:items-end desk:gap-x-[clamp(16px,4vw,48px)] desk:pb-[clamp(28px,3.6vw,48px)]">
           <div className="min-w-0">
-            <h1
-              id="wallet-title"
-              className="text-title text-fg desk:text-[clamp(32px,3vw,44px)]"
-            >
+            <h1 id="wallet-title" className="text-title text-fg">
               {t.wallet.title}
             </h1>
 
@@ -178,7 +175,7 @@ export function WalletView(props: WalletViewProps) {
         </div>
       </section>
 
-      <div className="mq-rise relative mx-auto mt-7 w-full max-w-[640px] px-gutter pb-6 desk:mt-[clamp(28px,3vw,44px)] desk:max-w-[calc(1120px+2*var(--mq-gutter))]">
+      <div className="app-content-width mq-rise relative mt-7 pb-6 desk:mt-[clamp(28px,3vw,44px)]">
         <section aria-labelledby="wallet-recent" className="min-w-0 desk:rounded-[20px] desk:bg-surface desk:px-6 desk:pt-5 desk:pb-3.5">
           <div className="mb-1 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
             <h2 id="wallet-recent" className="text-section-title text-fg">{t.wallet.recentTransactions}</h2>

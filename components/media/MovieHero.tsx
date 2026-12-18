@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
 
 import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import {
@@ -36,7 +35,7 @@ import { cn } from "@/lib/utils";
 import type { Movie } from "@/types/movie";
 import { HeroAnnouncer } from "./HeroAnnouncer";
 import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "./hero-styles";
-import { HeroListButton, posterHeroArt } from "./PosterHero";
+import { HeroListButton, HeroRecommendationsHeading, posterHeroArt } from "./PosterHero";
 import { isNewMovie } from "./media-data";
 
 /**
@@ -97,6 +96,12 @@ export function MovieHero({
   const query = params.toString();
   const here = query ? `${pathname}?${query}` : pathname;
   const heroLabel = label ?? (recommendationsHref ? m.youMayLike : m.featuredMovies);
+  const badges = (
+    <>
+      {isNew && <Tag kind="new">{s.newTag}</Tag>}
+      {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
+    </>
+  );
   const pager = count > 1 ? (
     <HeroPager
       count={count}
@@ -143,25 +148,16 @@ export function MovieHero({
           copyClassName="app-media-hero-copy"
         >
           <div className={cn("app-poster-copy relative", hub && "desk:text-shadow-[0_2px_11px_#0006]")}>
-            <HeroTags className={cn(hub && "desk:justify-center", recommendationsHref && "desk:min-h-11 desk:px-36")}>
-              {isNew && <Tag kind="new">{s.newTag}</Tag>}
-              {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
-              <span className={cn(
-                "text-[13px] leading-[18px] font-semibold text-fg-body desk:text-sm desk:leading-5",
-                recommendationsHref && "max-desk:hidden",
-              )}>
-                {recommendationsHref ? m.youMayLike : kicker ?? (isNew ? m.recentlyAdded : s.featured)}
-              </span>
+            <HeroTags className={cn(hub && "desk:justify-center", recommendationsHref && "desk:hidden")}>
+              {badges}
+              {!recommendationsHref && (
+                <span className="text-[13px] leading-[18px] font-semibold text-fg-body desk:text-sm desk:leading-5">
+                  {kicker ?? (isNew ? m.recentlyAdded : s.featured)}
+                </span>
+              )}
             </HeroTags>
             {recommendationsHref && (
-              <div className="app-movie-hero-heading flex flex-wrap items-center justify-between gap-2 desk:absolute desk:top-0 desk:right-0">
-                <span className="text-xs font-bold text-fg desk:hidden">{m.youMayLike}</span>
-                <Link href={recommendationsHref} className="app-search-pill flex items-center gap-1 text-[13px] font-semibold text-fg desk:gap-1.5 desk:px-4 desk:text-base desk:font-bold">
-                  {s.seeAll}
-                  <ChevronRight size={15} className="desk:hidden" aria-hidden />
-                  <ArrowUpRight size={16} className="max-desk:hidden" aria-hidden />
-                </Link>
-              </div>
+              <HeroRecommendationsHeading label={m.youMayLike} href={recommendationsHref} />
             )}
             <HeroTitle
               as={headingLevel}
@@ -175,6 +171,7 @@ export function MovieHero({
               {recommendationsHref ? <Link href={`/movie/${movie.id}`}>{movie.title}</Link> : movie.title}
             </HeroTitle>
             <HeroMeta className={hub ? cn(heroMetaClass, "desk:justify-center") : undefined}>
+              {recommendationsHref && <span className="hidden items-center gap-2 desk:inline-flex">{badges}</span>}
               {movie.rating > 0 && <Rating value={movie.rating} size="lg" />}
               <span>{movie.releaseYear}</span>
               {runtime && <span>{runtime}</span>}

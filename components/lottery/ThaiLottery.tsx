@@ -241,7 +241,7 @@ function ThaiCheckout({ current, updatedAt, userId, balance }: {
 
   return (
     <>
-      <div className="app-content-width grid items-start gap-4 py-4 desk:grid-cols-[minmax(0,560px)_minmax(260px,380px)] desk:justify-center desk:gap-6 desk:py-8">
+      <div className="app-content-width grid items-start gap-4 py-4 desk:grid-cols-[minmax(0,1fr)_minmax(260px,40%)] desk:gap-6 desk:py-8">
         <div className="grid min-w-0 gap-4">
           {draw ? (
             <section className={cn(styles.card, "p-4")}>
@@ -293,7 +293,7 @@ function ThaiCheckout({ current, updatedAt, userId, balance }: {
           ) : <p className={cn(styles.card, "p-4 font-bold")}>{labels.noDraw}</p>}
 
           {open && !pending && <section className={cn(styles.card, "p-4")} aria-labelledby="thai-list">
-            <h2 id="thai-list" className="mb-1 text-lg font-black">{copy.list}</h2>
+            <h2 id="thai-list" className="mb-1 text-section-title">{copy.list}</h2>
             {lines.length ? <ThaiNumberRows lines={lines} availability={availability} price={price} onChange={changeLine} />
               : <p className="text-sm text-[var(--thai-muted)]">{copy.emptyList}</p>}
           </section>}

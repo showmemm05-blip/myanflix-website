@@ -1,4 +1,5 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateAfterSearch, recommendationsKey } from "./recommendations";
 import { movieService } from "@/services/api/movieService";
 import { historyService } from "@/services/api/historyService";
 import { SEARCH_STALE_TIME_MS } from "@/hooks/use-search-term";
@@ -21,11 +22,15 @@ export function useMoviesInfinite(
   query: MovieQuery = {},
   { enabled = true }: { enabled?: boolean } = {},
 ) {
+  const client = useQueryClient();
   return useInfiniteQuery({
     enabled,
     queryKey: moviesInfiniteKey(query),
-    queryFn: ({ pageParam, signal }) =>
-      movieService.getMovies({ ...query, page: pageParam }, { signal }),
+    queryFn: async ({ pageParam, signal }) => {
+      const result = await movieService.getMovies({ ...query, page: pageParam }, { signal });
+      if (pageParam === 1 && query.search?.trim()) invalidateAfterSearch(client);
+      return result;
+    },
     initialPageParam: 1,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.reduce((n, p) => n + p.items.length, 0);
@@ -41,7 +46,7 @@ export function useMoviesInfinite(
 /** The same personal ordering the app uses, scoped to the signed-in viewer. */
 export function useRecommendedMovies(userId: string | undefined) {
   return useInfiniteQuery({
-    queryKey: ["movies", "recommendations", userId],
+    queryKey: [...recommendationsKey("movies"), userId],
     queryFn: ({ pageParam, signal }) => movieService.getRecommendations(pageParam, 24, { signal }),
     enabled: Boolean(userId),
     initialPageParam: 1,

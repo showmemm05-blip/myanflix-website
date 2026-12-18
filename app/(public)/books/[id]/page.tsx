@@ -9,8 +9,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookCard } from "@/components/cards";
 import { CommentsSection } from "@/components/comments/CommentsSection";
+import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "@/components/media/hero-styles";
 import { ShareDialog } from "@/components/modals/ShareDialog";
-import { Artwork, CheckIcon, ChevronRightIcon, PlayIcon, Row, ShareIcon } from "@/components/system";
+import { Artwork, CheckIcon, ChevronRightIcon, HeroMeta, HeroTitle, PlayIcon, Row, ShareIcon } from "@/components/system";
 import { hasMyanmar } from "@/components/books/reader-settings";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
@@ -43,6 +44,8 @@ import {
 } from "../../movie/_detail/DetailPanels";
 
 const BOOKS_HREF = "/media/books";
+const BOOK_DETAIL_WIDTH = "mx-auto w-full max-w-[var(--mq-shell-width)]";
+
 /** The Books hub narrowed to one category (BooksView reads `?category=` on load). */
 const booksInCategoryHref = (categoryId: string) =>
   `${BOOKS_HREF}?category=${encodeURIComponent(categoryId)}`;
@@ -146,7 +149,13 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
     [chapters],
   );
 
-  if (isAuthLoading) return <TitleSkeleton kind="book" label={s.loadingBook} />;
+  if (isAuthLoading || (isAuthenticated && isLoading)) {
+    return (
+      <div className={BOOK_DETAIL_WIDTH}>
+        <TitleSkeleton kind="book" label={s.loadingBook} />
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -166,8 +175,6 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
       </section>
     );
   }
-
-  if (isLoading) return <TitleSkeleton kind="book" label={s.loadingBook} />;
 
   if (!book || !edition) {
     return (
@@ -281,7 +288,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
             </Artwork>
           </span>
 
-          <div className="min-w-0 max-w-[720px]">
+          <div className="min-w-0 max-w-[720px] desk:text-shadow-[0_2px_11px_#0006]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex h-[22px] items-center rounded-[4px] bg-info/16 px-[7px] text-[11px] font-extrabold tracking-[0.06em] text-info uppercase [&:lang(my)]:tracking-normal">
                 {formatLabel}
@@ -298,17 +305,27 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
               <span className="text-sm leading-5 font-semibold text-fg-body">{s.book}</span>
             </div>
 
-            <h1 id={titleId} className="mt-3.5 text-display text-balance text-fg">
-              {book.title}
-            </h1>
-            <p className="mt-2 text-lg leading-6 text-fg-body">{t.book.byAuthor(book.author)}</p>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] leading-[22px] text-fg-muted tabular-nums">
+            <HeroTitle
+              className={cn(
+                phoneHeroTitleClass(book.title),
+                featuredTitleClass(book.title),
+                "desk:line-clamp-none",
+              )}
+            >
+              <span id={titleId}>{book.title}</span>
+            </HeroTitle>
+            <p className="mt-2 text-lg leading-6 font-medium wrap-anywhere text-fg-body">{t.book.byAuthor(book.author)}</p>
+            <HeroMeta className={heroMetaClass}>
               <span>{t.book.chapterCount(edition.chapterCount)}</span>
               <span>{s.sectionCount(sectionCount)}</span>
               {publishedDate && <span>{s.publishedOn(publishedDate)}</span>}
-            </p>
+            </HeroMeta>
 
-            {book.description && <HeroSynopsisToggle>{book.description}</HeroSynopsisToggle>}
+            {book.description && (
+              <HeroSynopsisToggle className={cn(heroSynopsisClass(book.description), "desk:max-w-[58ch]")}>
+                {book.description}
+              </HeroSynopsisToggle>
+            )}
 
             <div className="mt-[22px] flex flex-wrap items-center gap-3">
               <Link
@@ -353,7 +370,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         </div>
       </DetailHero>
 
-      <div className="mt-10 flex flex-col gap-[clamp(36px,3.4vw,52px)]">
+      <div className={cn(BOOK_DETAIL_WIDTH, "mt-10 flex flex-col gap-[clamp(36px,3.4vw,52px)]")}>
         <DetailColumns
           asideLabel={s.aboutBook}
           aside={

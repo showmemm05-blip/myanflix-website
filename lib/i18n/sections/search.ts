@@ -10,7 +10,8 @@ export const searchText = defineSection({
   en: {
     pageSubtitle: "Movies, series and books on MyanFlix.",
     searchBooks: "Search books…",
-    helpMovies: "Search updates as you type. Series and books search by title.",
+    actors: "Actors",
+    helpMovies: "Search updates as you type. Find series by title or actor.",
     helpOther: "Search updates as you type.",
     searchIn: "Search in",
     resultsIn: "Results in",
@@ -88,7 +89,8 @@ export const searchText = defineSection({
   mm: {
     pageSubtitle: "MyanFlix ရှိ ရုပ်ရှင်၊ ဇာတ်လမ်းတွဲနှင့် စာအုပ်များ။",
     searchBooks: "စာအုပ်များ ရှာဖွေရန်…",
-    helpMovies: "ရိုက်ထည့်သည်နှင့် ရှာဖွေမှု အလိုအလျောက် ပြောင်းလဲပါသည်။ ဇာတ်လမ်းတွဲနှင့် စာအုပ်များကို ခေါင်းစဉ်ဖြင့် ရှာဖွေပါသည်။",
+    actors: "သရုပ်ဆောင်များ",
+    helpMovies: "ရိုက်ထည့်သည်နှင့် ရလဒ်များ ပြောင်းလဲပါမည်။ ဇာတ်လမ်းတွဲကို အမည် သို့မဟုတ် သရုပ်ဆောင်ဖြင့် ရှာနိုင်ပါသည်။",
     helpOther: "ရိုက်ထည့်သည်နှင့် ရှာဖွေမှု အလိုအလျောက် ပြောင်းလဲပါသည်။",
     searchIn: "ရှာဖွေမည့် အပိုင်း",
     resultsIn: "ရလဒ် အပိုင်းများ",

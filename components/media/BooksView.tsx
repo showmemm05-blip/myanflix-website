@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -46,7 +46,8 @@ import type { PaginatedResponse } from "@/types/api";
 import type { Book, BookQuery, BookType } from "@/types/book";
 import { AllSectionHeader, HubSkeleton, InfiniteSentinel } from "./CatalogParts";
 import { HeroAnnouncer } from "./HeroAnnouncer";
-import { heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleClass, heroTitleSpacing, phoneHeroTitleClass } from "./hero-styles";
+import { HeroCollectionPill } from "./PosterHero";
+import { featuredTitleClass, heroLabelClass, heroMetaClass, heroSynopsisClass, heroTitleSpacing, phoneHeroTitleClass } from "./hero-styles";
 import { isRecent } from "./media-data";
 
 // The Categories overlay is closed until `?categories=` asks for it, so its
@@ -157,7 +158,7 @@ function BooksGate({
   if (isAuthLoading || pool.isLoading) return <HubSkeleton label={m.loadingBooks} rows={["book", "book"]} />;
   if (pool.isError && !pool.data) {
     return (
-      <div className="px-gutter pt-[clamp(96px,10vw,160px)] pb-[120px]">
+      <div className="app-content-width pt-[clamp(96px,10vw,160px)] pb-[120px]">
         <h1 className="sr-only">{m.books}</h1>
         <ErrorState title={m.loadBooksFailed} description={t.browse.loadFailed} onRetry={() => void pool.refetch()} />
       </div>
@@ -187,7 +188,8 @@ function BooksHub({
 }) {
   const { t } = useLanguage();
   const m = useSection(mediaText);
-  const allRef = useRef<HTMLElement>(null);
+  const allRef = useRef<AllBooksHandle>(null);
+  const showAllBooks = useCallback(() => allRef.current?.reveal("all"), []);
   // Arriving with a category (`?category=<id>` from a book page's tags, its
   // "More in …" See all, or an overlay pick) opens the hub with it picked.
   const [initialCategory] = useState<string | null>(categoryId);
@@ -218,25 +220,17 @@ function BooksHub({
   /** Jump to "All books", showing one category (or every book for null). */
   const showCategory = (id: string | null) => {
     setCategoryId(id);
-    const el = allRef.current;
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    el.focus({ preventScroll: true });
+    allRef.current?.reveal("category");
   };
 
   // Arriving with a category: bring "All books" (already filtered) into view once.
   useEffect(() => {
-    if (!initialCategory) return;
-    const el = allRef.current;
-    if (!el) return;
-    el.scrollIntoView({ block: "start" });
-    el.focus({ preventScroll: true });
+    if (initialCategory) allRef.current?.reveal("initial");
   }, [initialCategory]);
 
   if (pool.length === 0) {
     return (
-      <div className="px-gutter pt-10">
+      <div className="app-content-width pt-10">
         <h1 className="text-title text-fg">{m.books}</h1>
         <EmptyState icon={BookOpen} title={t.media.emptyLibraryTitle} description={t.media.emptyLibraryBody} />
       </div>
@@ -245,7 +239,7 @@ function BooksHub({
 
   return (
     <div className="mq-rise">
-      <BookHero books={pool.slice(0, 5)} />
+      <BookHero books={pool} onSeeAll={showAllBooks} />
 
       <RowStack className="mt-2 desk:mx-auto desk:max-w-[var(--mq-shell-width)]">
         <Row
@@ -385,7 +379,7 @@ function ShelfBookCard({
 
 /* ═══════════════════════════════ THE HERO ═══════════════════════════════ */
 
-function BookHero({ books }: { books: Book[] }) {
+const BookHero = memo(function BookHero({ books, onSeeAll }: { books: Book[]; onSeeAll: () => void }) {
   const { t } = useLanguage();
   const m = useSection(mediaText);
   const s = useSection(shellText);
@@ -393,7 +387,7 @@ function BookHero({ books }: { books: Book[] }) {
   const [index, setIndex] = useState(0);
   useTopBarOverHero();
 
-  const count = books.length;
+  const count = Math.min(books.length, 5);
   const safeIndex = count > 0 ? index % count : 0;
   const book = books[safeIndex];
   const edition = book?.editions[0] ?? null;
@@ -416,6 +410,12 @@ function BookHero({ books }: { books: Book[] }) {
   const category = book.categories[0]?.name;
   const languages = book.languages.map(languageLabel).join(", ");
   const isNew = isRecent(book.createdAt);
+  const badges = (
+    <>
+      {isNew && <Tag kind="new">{s.newTag}</Tag>}
+      <Tag kind="age">{book.type === "PDF" ? t.book.formatPdf : t.book.formatEditor}</Tag>
+    </>
+  );
   const progressLabel = reachedChapter ? `${t.book.chapterOf(reachedChapter)} · ${s.percentRead(pct)}` : s.percentRead(pct);
   const pager = count > 1 ? {
     count,
@@ -471,15 +471,16 @@ function BookHero({ books }: { books: Book[] }) {
           className="app-media-hero-copy mq-rise"
         >
           <div className="app-book-info">
-            <HeroTags className="max-desk:justify-center">
-              {isNew && <Tag kind="new">{s.newTag}</Tag>}
-              <Tag kind="age">{book.type === "PDF" ? t.book.formatPdf : t.book.formatEditor}</Tag>
+            <HeroTags className="max-desk:justify-center desk:hidden">
+              {badges}
               <span className={heroLabelClass}>
-                <span className="max-desk:hidden">{safeIndex === 0 ? t.media.bookOfTheWeek : t.media.newBooks}</span>
-                <span className="desk:hidden">{category || (isNew ? m.recentlyAdded : s.featured)}</span>
+                {category || (isNew ? m.recentlyAdded : s.featured)}
               </span>
             </HeroTags>
-            <HeroTitle className={cn(heroTitleClass(book.title), phoneHeroTitleClass(book.title), "max-desk:mt-2.5")}>
+            <div className="hidden desk:flex">
+              <HeroCollectionPill label={m.featuredBooksPill} onSeeAll={onSeeAll} />
+            </div>
+            <HeroTitle className={cn(featuredTitleClass(book.title), phoneHeroTitleClass(book.title), "max-desk:mt-2.5")}>
               {book.title}
             </HeroTitle>
             {book.author && (
@@ -488,6 +489,7 @@ function BookHero({ books }: { books: Book[] }) {
               </p>
             )}
             <HeroMeta className={cn("mt-2.5 max-desk:justify-center", heroMetaClass)}>
+              <span className="hidden items-center gap-2 desk:inline-flex">{badges}</span>
               {book.author && (
                 <span className="flex items-center gap-1 font-bold wrap-anywhere text-fg desk:hidden">
                   <UserRound size={16} aria-hidden />{book.author}
@@ -550,15 +552,20 @@ function BookHero({ books }: { books: Book[] }) {
       )}
     </HeroAnnouncer>
   );
-}
+});
 
 /* ═════════════════════════════ ALL BOOKS ═════════════════════════════ */
 
 
+interface AllBooksHandle {
+  reveal: (source: "initial" | "category" | "all") => void;
+}
+
 const AllBooks = forwardRef<
-  HTMLElement,
+  AllBooksHandle,
   { categoryId: string | null; onCategoryChange: (id: string | null) => void }
 >(function AllBooks({ categoryId, onCategoryChange }, ref) {
+  const sectionRef = useRef<HTMLElement>(null);
   const { t } = useLanguage();
   const m = useSection(mediaText);
   const s = useSection(shellText);
@@ -632,15 +639,27 @@ const AllBooks = forwardRef<
   const fetchNextPage = paging.fetchNextPage;
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
-  const showAll = () => {
+  const showAll = useCallback(() => {
     clear();
     setFormat("any");
-    onCategoryChange(null);
-  };
+    if (categoryId !== null) onCategoryChange(null);
+  }, [clear, categoryId, onCategoryChange]);
+
+  // Keep search state here so typing never re-renders the hero or the shelves.
+  useImperativeHandle(ref, () => ({
+    reveal(source) {
+      if (source === "all") showAll();
+      const el = sectionRef.current;
+      if (!el) return;
+      const instant = source === "initial" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: instant ? "auto" : "smooth", block: "start" });
+      el.focus({ preventScroll: true });
+    },
+  }), [showAll]);
 
   return (
     <section
-      ref={ref}
+      ref={sectionRef}
       id="all-books"
       aria-labelledby="h-all-books"
       tabIndex={-1}
@@ -681,6 +700,7 @@ const AllBooks = forwardRef<
             </div>
             <SegmentedControl
               fit
+              className="max-w-full [&>button]:h-auto [&>button]:min-h-9 [&>button]:whitespace-normal max-[360px]:[&>button]:px-1"
               label={m.format}
               value={format}
               onChange={setFormat}

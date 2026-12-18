@@ -123,10 +123,10 @@ export function ProfileView({ user, onLogout }: { user: AppUser; onLogout: () =>
   }
 
   return (
-    <div className="app-content-width max-w-[1080px] space-y-5 py-4 desk:py-8">
+    <div className="app-content-width space-y-5 py-4 desk:py-8">
       <header className="flex items-center gap-3">
         <Link href="/" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center"><ChevronLeft size={22} /></Link>
-        <h1 className="text-xl font-black desk:text-title">{t.profile.title}</h1>
+        <h1 className="text-title">{t.profile.title}</h1>
       </header>
       <div className="flex items-center gap-4 desk:gap-6">
         <Avatar className="size-[78px] shrink-0 bg-avatar text-2xl font-black text-avatar-ink desk:size-24">
@@ -197,7 +197,7 @@ export function ProfileView({ user, onLogout }: { user: AppUser; onLogout: () =>
 
 export function ProfileViewSkeleton() {
   return (
-    <div aria-busy="true" className="app-content-width max-w-[1080px] space-y-5 py-8">
+    <div aria-busy="true" className="app-content-width space-y-5 py-8">
       <div className="mq-skeleton h-8 w-32 rounded-lg" />
       <div className="mq-skeleton size-20 rounded-full" />
       <div className="mq-skeleton h-24 rounded-2xl" />

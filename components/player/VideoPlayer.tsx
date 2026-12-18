@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type S
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { recommendationsKey } from "@/hooks/recommendations";
 import Hls from "hls.js";
 import {
   PlayerControls,
@@ -950,9 +951,13 @@ export function VideoPlayer({ movieId, local, onBack }: {
         historyService.sendProgressOnExit(movie.id, percent, seconds);
         return;
       }
-      historyService.updateProgress(movie.id, percent, seconds).catch(() => {});
+      historyService.updateProgress(movie.id, percent, seconds).then(() => {
+        if (seconds > 0 || percent > 0) {
+          void queryClient.invalidateQueries({ queryKey: recommendationsKey(movie.seriesId ? "series" : "movies") });
+        }
+      }).catch(() => {});
     },
-    [local, isAuthenticated, movie, durationSeconds, hasStarted],
+    [local, isAuthenticated, movie, durationSeconds, hasStarted, queryClient],
   );
 
   useEffect(() => {

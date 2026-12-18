@@ -11,6 +11,13 @@ import type {
 import type { SeriesQuery } from "@/types/series";
 
 export const seriesService = {
+  getRecommendations(page: number, limit: number, options: RequestSignalOptions = {}) {
+    return apiClient.get<PaginatedResponse<SeriesListItem>>("/series/recommendations", {
+      ...options,
+      params: { page, limit },
+    });
+  },
+
   /**
    * The series catalog read — search/filter/sort all server-side, same wire
    * format as movies. `total` returned as the backend counted it.

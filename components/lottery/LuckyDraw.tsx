@@ -109,7 +109,7 @@ export function LuckyDraw() {
   ] : [];
 
   return (
-    <div className="app-content-width app-hub mq-rise max-w-[1080px]">
+    <div className="app-content-width app-hub mq-rise">
       <LuckyHeader balance={wallet.data?.balance} />
       <nav aria-label={labels.luckyDraw} className="mb-4 grid grid-cols-2 gap-1 rounded-[14px] bg-surface p-1">
         {[{ label: labels.activeDraws, on: !mine, href: drawPath }, { label: labels.myTickets, on: mine, href: `${drawPath}?tab=mine` }].map(({ label, on, href }) => (

@@ -30,7 +30,7 @@ function Receipt({ purchase }: { purchase: ThaiPurchase }) {
     <div className="space-y-4">
       <section className={cn(styles.card, "p-4")} aria-labelledby="thai-receipt">
         <span className="mb-2 grid size-10 place-items-center rounded-full bg-[#e7f3eb] text-[#1b6e43]"><Check size={22} aria-hidden /></span>
-        <h2 id="thai-receipt" className="text-xl font-black">{copy.printed}</h2>
+        <h2 id="thai-receipt" className="text-section-title">{copy.printed}</h2>
         <p className="mt-1 font-mono text-sm">{purchase.ref}</p>
         <dl className="mt-3 grid gap-2 border-t border-[var(--thai-line)] pt-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
@@ -112,7 +112,7 @@ export function ThaiTickets({ receiptRef }: { receiptRef?: string }) {
   return (
     <div className={cn(styles.paper, "min-h-svh")}>
       <ThaiLotteryHeader title={receiptRef ? copy.receipt : copy.tickets} back={receiptRef ? purchasePath : THAI_LOTTERY_PATH} />
-      <div className="app-content-width max-w-[600px] py-5">
+      <div className={cn("app-content-width py-5", receiptRef && "max-w-[600px]")}>
         {isLoading ? <div className="h-36 animate-pulse rounded-lg bg-[var(--thai-cream)]" />
           : user ? receiptRef ? <ReceiptRoute userId={user.id} receiptRef={receiptRef} /> : <PurchaseHistory userId={user.id} />
           : <Link href={loginHref(receiptRef ? `${purchasePath}/${encodeURIComponent(receiptRef)}` : purchasePath)}

@@ -53,7 +53,7 @@ export function WatchHistoryView({ entries, isLoading, isError, onRetry }: Watch
         aside={ready ? lib.historyCount(entries.length) : undefined}
       />
 
-      <div className="px-gutter pt-10">
+      <div className="app-content-width pt-10">
         {isLoading ? (
           <div aria-busy="true">
             <p role="status" className="sr-only">

@@ -24,7 +24,7 @@ export function ThaiLotteryHeader({ title, back = "/lottery", balance }: {
         <Link href={back} aria-label={t.common.back} className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--thai-line)] bg-white">
           <ChevronLeft size={21} aria-hidden />
         </Link>
-        <h1 className="min-w-0 flex-1 text-lg leading-snug font-black desk:text-2xl">{title ?? lottery.thaiLottery}</h1>
+        <h1 className="min-w-0 flex-1 text-title max-desk:text-lg max-desk:leading-tight max-desk:tracking-normal">{title ?? lottery.thaiLottery}</h1>
         {balance !== undefined && <Link href="/wallet" aria-label={`${copy.wallet} ${formatKyat(balance)}`}
           className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--thai-line)] bg-[var(--thai-cream)] px-2.5 text-xs font-bold nums">
           <Wallet size={15} aria-hidden />{formatKyat(balance)}

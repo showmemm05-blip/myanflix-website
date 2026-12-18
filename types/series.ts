@@ -16,6 +16,9 @@ export type SeriesSortOption =
 /** Same wire format as MovieQuery: OR within a facet, AND across facets, arrays as CSV. */
 export interface SeriesQuery {
   search?: string;
+  searchContext?: "combined" | "preview";
+  /** Actors credited on the series itself or any of its episodes. */
+  actorIds?: string[];
   genres?: string[];
   /** Only series in this category (GET /series?categoryId — needs the 2026-10-07 backend). */
   categoryId?: string;

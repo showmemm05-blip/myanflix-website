@@ -1,5 +1,29 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { actorService } from "@/services/api/actorService";
+import { SEARCH_STALE_TIME_MS } from "./use-search-term";
+
+/** Search shows the first page. See all reuses it and loads subsequent pages on demand. */
+export function useSeriesActors(term: string, { enabled = true } = {}) {
+  const search = term.trim() || undefined;
+  return useInfiniteQuery({
+    queryKey: ["actors", "infinite", "series", search],
+    queryFn: ({ pageParam, signal }) =>
+      actorService.searchActors({ credits: "series", search, page: pageParam, limit: 12 }, { signal }),
+    initialPageParam: 1,
+    getNextPageParam: ({ items, page, limit, total }) =>
+      items.length > 0 && page * limit < total ? page + 1 : undefined,
+    enabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+  });
+}
+
+export function useActor(id: string) {
+  return useQuery({
+    queryKey: ["actor", id],
+    queryFn: ({ signal }) => actorService.fetchActor(id, { signal }),
+    staleTime: SEARCH_STALE_TIME_MS,
+  });
+}
 
 /**
  * The cast filter's search — live against GET /actors from the first

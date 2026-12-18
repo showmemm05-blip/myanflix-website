@@ -10,6 +10,8 @@ export const mediaText = defineSection({
   en: {
     chooseMedia: "Choose what to open",
     youMayLike: "You May Like",
+    youMayLikeSeries: "You May Like",
+    loadMoreSeries: "Load more series",
     loadMoreMovies: "Load more movies",
     newCount: (n: number) => `${n} new`,
     catalogCount: (n: string) => `${n} titles`,
@@ -20,6 +22,7 @@ export const mediaText = defineSection({
     featuredMovies: "Featured movies",
     featuredSeries: "Featured series",
     featuredBooks: "Featured books",
+    featuredBooksPill: "Featured books",
     recentlyAdded: "Recently added",
     popularMovies: "Popular movies",
     moreAbout: (title: string) => `More about ${title}`,
@@ -154,6 +157,8 @@ export const mediaText = defineSection({
   mm: {
     chooseMedia: "ကြည့်လိုသည့် ကဏ္ဍ ရွေးပါ",
     youMayLike: "သင်ကြိုက်နိုင်သော ရုပ်ရှင်များ",
+    youMayLikeSeries: "သင်ကြိုက်နိုင်တဲ့ စီးရီးများ",
+    loadMoreSeries: "စီးရီးများ ထပ်ကြည့်ရန်",
     loadMoreMovies: "ရုပ်ရှင်များ ထပ်ကြည့်ရန်",
     newCount: (n: number) => `အသစ် ${n} ခု`,
     catalogCount: (n: string) => `${n} ခု`,
@@ -163,6 +168,7 @@ export const mediaText = defineSection({
     featuredMovies: "အထူးရွေးချယ်ထားသော ရုပ်ရှင်များ",
     featuredSeries: "အထူးရွေးချယ်ထားသော ဇာတ်လမ်းတွဲများ",
     featuredBooks: "အထူးရွေးချယ်ထားသော စာအုပ်များ",
+    featuredBooksPill: "အထူးစာအုပ်များ",
     recentlyAdded: "မကြာသေးမီက ထည့်သွင်းထားသည်",
     popularMovies: "လူကြိုက်များသော ရုပ်ရှင်များ",
     moreAbout: (title: string) => `${title} အကြောင်း ပိုမိုသိရှိရန်`,

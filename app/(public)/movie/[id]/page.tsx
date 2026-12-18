@@ -12,6 +12,7 @@ import { movieToBrowseItem } from "@/components/browse/browse-item";
 import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import { ShareDialog } from "@/components/modals/ShareDialog";
 import { AGE_RATING_LABELS } from "@/components/filters/filter-types";
+import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "@/components/media/hero-styles";
 import {
   CheckIcon,
   CrownIcon,
@@ -56,6 +57,7 @@ import {
 } from "../_detail/DetailPanels";
 
 const MOVIES_HREF = "/media/movies?tab=movies";
+const MOVIE_DETAIL_WIDTH = "mx-auto w-full max-w-[var(--mq-shell-width)]";
 
 /** A catalog link filtered to one value of one facet (the catalog reads these params on load). */
 function catalogHref(param: "genres" | "actorIds" | "directors", value: string) {
@@ -90,7 +92,13 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  if (isLoading) return <TitleSkeleton kind="title" label={s.loadingTitle} />;
+  if (isLoading) {
+    return (
+      <div className={MOVIE_DETAIL_WIDTH}>
+        <TitleSkeleton kind="title" label={s.loadingTitle} />
+      </div>
+    );
+  }
 
   if (!movie) {
     return (
@@ -179,6 +187,8 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="flex flex-col">
       <DetailHero
+        className="app-movie-detail-hero"
+        copyClassName="desk:text-shadow-[0_2px_11px_#0006]"
         imageUrl={movie.coverUrl ?? movie.posterUrl}
         seed={movie.title}
         backHref={MOVIES_HREF}
@@ -204,11 +214,17 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
           )}
         </HeroTags>
 
-        <HeroTitle className="max-w-3xl">
+        <HeroTitle
+          className={cn(
+            phoneHeroTitleClass(movie.title),
+            featuredTitleClass(movie.title),
+            "desk:line-clamp-none",
+          )}
+        >
           <span id={titleId}>{movie.title}</span>
         </HeroTitle>
 
-        <HeroMeta>
+        <HeroMeta className={heroMetaClass}>
           {movie.rating > 0 && (
             <span>
               <span className="sr-only">{s.rated(movie.rating.toFixed(1))}</span>
@@ -239,7 +255,11 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
           ]}
         />
 
-        {description && <HeroSynopsisToggle>{description}</HeroSynopsisToggle>}
+        {description && (
+          <HeroSynopsisToggle className={cn(heroSynopsisClass(description), "desk:max-w-[58ch]")}>
+            {description}
+          </HeroSynopsisToggle>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-3">
           {isAuthLoading ? (
@@ -301,7 +321,7 @@ export default function MovieDetailPage({ params }: { params: Promise<{ id: stri
         )}
       </DetailHero>
 
-      <div className="mt-8 flex flex-col gap-[clamp(36px,3.4vw,52px)]">
+      <div className={cn(MOVIE_DETAIL_WIDTH, "mt-8 flex flex-col gap-[clamp(36px,3.4vw,52px)]")}>
         {/* Who is in this film is a fact about the film, so the cast comes
             before the pivot to other titles. Renders nothing with no cast. */}
         <CastRow title={s.castAndCrew} subtitle={crewLine} people={people} />

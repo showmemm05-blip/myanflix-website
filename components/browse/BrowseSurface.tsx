@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { BookCard, BookCardSkeleton } from "@/components/cards/BookCard";
+import { PersonDisc } from "@/components/cards/PersonDisc";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
 import { SignInEmptyState } from "@/components/empty/SignInEmptyState";
@@ -17,9 +17,10 @@ import {
   type SeriesFilterState,
 } from "@/components/filters/filter-types";
 import { MEDIA_CHIP_HREF } from "@/components/layout/MediaChipStrip";
-import { CardGrid, GridLoadingMore } from "@/components/system/Row";
+import { CardGrid, GridLoadingMore, Row, SeeAllAction } from "@/components/system/Row";
 import { BookmarkIcon, ChevronDownIcon, FilterIcon, SearchIcon } from "@/components/system/icons";
 import { Button } from "@/components/ui/button";
+import { useSeriesActors } from "@/hooks/use-actors";
 import { useBooks } from "@/hooks/use-books";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
 import { useMovieFacets, useMoviesInfinite } from "@/hooks/use-movies";
@@ -42,6 +43,7 @@ import { PosterRail } from "./PosterRail";
 import { BrowseCategoriesEntry, IdleHeader, RecentSearches, TrendingSearches } from "./SearchIdle";
 import { movieToBrowseItem, seriesToBrowseItem, type BrowseItem } from "./browse-item";
 import { useRecentSearches } from "./recent-searches";
+import { SERIES_ACTORS_HREF, seriesActorHref } from "./series-actor-links";
 
 const SCROLL_STORAGE_KEY = "myanflix-movies-scroll";
 
@@ -141,8 +143,10 @@ export function BrowseSurface() {
   const moviesInfinite = useMoviesInfinite(movieQuery, {
     enabled: hydrated && isMoviesTab && (resultsView || filtersOpen),
   });
-  // The series list also feeds the idle Movies tab's "Series to binge" rail.
   const seriesInfinite = useSeriesInfinite(seriesQuery, { enabled: hydrated && tab === "series" });
+  const showActors = tab === "series" && !pills.length;
+  const actorsQuery = useSeriesActors(effectiveTerm, { enabled: hydrated && showActors });
+  const actorPage = showActors ? actorsQuery.data?.pages[0] : undefined;
 
   // Books are searched server-side on the same settled term the movies grid
   // uses (the tab renders from this query alone). The library is
@@ -159,7 +163,7 @@ export function BrowseSurface() {
    * tab actually renders.
    */
   const resultsInfinite = tab === "series" ? seriesInfinite : moviesInfinite;
-  const isSearching = isDebouncing || resultsInfinite.isFetching;
+  const isSearching = isDebouncing || resultsInfinite.isFetching || (showActors && actorsQuery.isLoading);
   /**
    * The grid is showing the PREVIOUS key's results while this one loads (see
    * `keepPreviousData` in the infinite hooks). While true, the heading and the
@@ -207,7 +211,10 @@ export function BrowseSurface() {
   const movieItems = useMemo(() => toMovieItems(movies), [toMovieItems, movies]);
   const seriesItems = useMemo(() => toSeriesItems(series), [toSeriesItems, series]);
 
-  const showCatalogResults = isCatalogTab && (resultsView || tab === "series");
+  // A name can match cast without appearing in a single show title.
+  const actorOnly = showActors && !!effectiveTerm && totalForTab === 0 && !countIsStale &&
+    !resultsInfinite.isError && (actorsQuery.isLoading || !!actorPage?.total);
+  const showCatalogResults = isCatalogTab && !actorOnly && (resultsView || tab === "series");
 
   // Restore the last scroll position once the page actually has content —
   // e.g. coming back from a detail page. Best-effort under infinite scroll:
@@ -218,6 +225,7 @@ export function BrowseSurface() {
   // waits on its own data, not on a grid it does not show).
   const contentLoading =
     !hydrated ||
+    (showActors && actorsQuery.isLoading) ||
     (tab === "books"
       ? booksQuery.isLoading
       : showCatalogResults
@@ -321,7 +329,7 @@ export function BrowseSurface() {
   const tabCounts: Partial<Record<BrowseTab, number>> | undefined =
     resultsView
       ? {
-          ...(isCatalogTab && countReady ? { [tab]: displayTotal } : {}),
+          ...(isCatalogTab && countReady && !actorOnly ? { [tab]: displayTotal } : {}),
           ...(booksReady ? { books: bookItems.length } : {}),
         }
       : undefined;
@@ -427,7 +435,6 @@ export function BrowseSurface() {
         tabs={allowedTabs}
         search={search}
         onSearchChange={setSearch}
-        size={resultsView ? "compact" : "hero"}
         onBack={resultsView ? backToSearch : undefined}
         allHref={effectiveTerm ? `/search?q=${encodeURIComponent(effectiveTerm)}` : "/search"}
         tabCounts={tabCounts}
@@ -469,12 +476,31 @@ export function BrowseSurface() {
           </div>
         )}
 
-        {/* ── /search, Series, nothing narrowed: genres first, then every series ── */}
-        {tab === "series" && !resultsView && (
-          <div className="mt-[clamp(36px,3.4vw,52px)]">
-            <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />
+        {showActors && (!resultsView || actorPage?.total || actorsQuery.isError) ? (
+          <div className="mt-[clamp(28px,2.8vw,40px)] flex flex-col gap-7">
+            {!resultsView && <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />}
+            {actorPage?.items.length ? (
+              <Row
+                key={effectiveTerm}
+                title={sx.actors}
+                subtitle={actorOnly ? t.movieDetail.castCount(actorPage.total) : undefined}
+                seeAllHref={!effectiveTerm ? SERIES_ACTORS_HREF : undefined}
+                seeAllTone="text"
+                railClassName={cn(
+                  "desk:mx-gutter desk:scroll-pl-0 desk:px-0 desk:[&>span:last-child]:hidden",
+                  actorPage.items.length === actorPage.limit && "desk:justify-between",
+                )}
+              >
+                {actorPage.items.map((actor) => (
+                  <PersonDisc key={actor.id} name={actor.name} imageUrl={actor.imageUrl} size={84} className="desk:w-[84px]"
+                    href={seriesActorHref(actor.id, { term: effectiveTerm })} />
+                ))}
+              </Row>
+            ) : actorsQuery.isError ? (
+              <ErrorState className="px-gutter" title={sx.suggestErrorTitle} onRetry={() => void actorsQuery.refetch()} />
+            ) : null}
           </div>
-        )}
+        ) : null}
 
         {/* ── Movies / Series results ── */}
         {showCatalogResults && (
@@ -553,9 +579,7 @@ export function BrowseSurface() {
                 title={t.media.newBooks}
                 subtitle={booksReady ? t.media.bookCount(bookItems.length) : undefined}
                 action={
-                  <Link href={MEDIA_CHIP_HREF.books} className={cn("mq-link shrink-0 rounded-[6px] text-[15px] leading-5", FOCUS)}>
-                    {s.seeAll}
-                  </Link>
+                  <SeeAllAction href={MEDIA_CHIP_HREF.books} tone="link" />
                 }
               />
             )}
@@ -757,14 +781,15 @@ function CatalogResults({
   );
 }
 
-/** Route-level Suspense fallback for /search: the title, the big field and the scope chips. */
+/** Match the shared search field and tabs while the search route loads. */
 export function BrowseSurfaceSkeleton() {
   return (
-    <div aria-busy="true" className="px-gutter pt-[clamp(28px,3.4vw,52px)]">
-      <span className="mq-skeleton block h-10 w-40 rounded-[8px]" />
-      <span className="mq-skeleton mt-3 block h-4 w-72 max-w-full rounded-[5px]" />
-      <span className="mq-skeleton mt-6 block h-[68px] max-w-[960px] rounded-[12px] max-desk:h-14" />
-      <div className="mt-5 flex gap-2">
+    <div aria-busy="true" className="px-gutter">
+      <div className="flex max-w-[800px] gap-2">
+        <span className="mq-skeleton size-11 shrink-0 rounded-full" />
+        <span className="mq-skeleton h-11 flex-1 rounded-full" />
+      </div>
+      <div className="mt-4 flex gap-2">
         {[88, 80, 76, 92].map((w, i) => (
           <span key={i} className="mq-skeleton block h-9 rounded-full" style={{ width: w }} />
         ))}

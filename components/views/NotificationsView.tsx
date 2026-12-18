@@ -147,7 +147,7 @@ export function NotificationsView({
   }
 
   return (
-    <section className="app-content-width max-w-[980px] py-6">
+    <section className="app-content-width py-6">
       <Link href="/" aria-label={t.common.back} className="app-search-pill mb-3 grid size-11 place-items-center"><ChevronLeft size={22} /></Link>
       <div className="flex items-end justify-between gap-x-6 gap-y-4 max-desk:flex-col max-desk:items-start">
         <div className="min-w-0">

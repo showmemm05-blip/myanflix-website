@@ -36,7 +36,7 @@ import { seriesWatchlistKey } from "@/services/api/watchlistService";
 import type { SeriesListItem } from "@/types/series";
 import { HeroAnnouncer } from "./HeroAnnouncer";
 import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "./hero-styles";
-import { HeroListButton, posterHeroArt } from "./PosterHero";
+import { HeroCollectionPill, HeroListButton, HeroRecommendationsHeading, posterHeroArt } from "./PosterHero";
 import { isRecent } from "./media-data";
 
 interface EpisodeTarget {
@@ -142,12 +142,16 @@ export function SeriesHero({
   size = "hub",
   label,
   kicker,
+  onSeeAll,
+  recommendationsHref,
 }: {
   series: SeriesListItem[];
   headingLevel?: "h1" | "h2";
   size?: "hub" | "detail";
   label?: string;
   kicker?: string;
+  onSeeAll?: () => void;
+  recommendationsHref?: string;
 }) {
   const { t, language } = useLanguage();
   const m = useSection(mediaText);
@@ -171,6 +175,14 @@ export function SeriesHero({
 
   const isNew = isRecent(show.createdAt);
   const hub = size === "hub";
+  const showCollection = hub && !!(onSeeAll || recommendationsHref);
+  const heroLabel = label ?? (recommendationsHref ? m.youMayLikeSeries : m.featuredSeries);
+  const badges = (
+    <>
+      {isNew && <Tag kind="new">{s.newTag}</Tag>}
+      {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
+    </>
+  );
   // The synopsis in the site's language (the other one when that is missing).
   const description = localizedDescription(show, language);
   const query = params.toString();
@@ -186,7 +198,7 @@ export function SeriesHero({
     onSelect: setIndex,
     onAdvance: () => setIndex((i) => (i + 1) % count),
     paused: subscribeOpen,
-    label: label ?? m.featuredSeries,
+    label: heroLabel,
     itemLabel: (i: number) => s.slideOf(picks[i].title, i + 1, count),
   } : null;
 
@@ -206,7 +218,7 @@ export function SeriesHero({
           )}
           seed={show.title}
           artKey={show.id}
-          label={label ?? m.featuredSeries}
+          label={heroLabel}
           carousel={count > 1}
           className={hub ? cn(
             "app-media-hero app-hub-hero app-framed-hero app-linked-hero app-series-hero",
@@ -216,19 +228,28 @@ export function SeriesHero({
           copyClassName={hub ? "app-media-hero-copy" : undefined}
         >
           <div className={hub ? "app-poster-copy relative desk:text-shadow-[0_2px_11px_#0006]" : undefined}>
-            <HeroTags className={hub ? "desk:justify-center" : undefined}>
-              {isNew && <Tag kind="new">{s.newTag}</Tag>}
-              {premium ? <Tag kind="premium">{s.premiumTag}</Tag> : <Tag kind="free">{s.freeTag}</Tag>}
-              <span className="text-sm leading-5 font-semibold text-fg-body max-desk:text-[13px] max-desk:leading-[18px]">
-                {kicker ?? (hub && target?.resume ? m.continueWatching : isNew ? m.recentlyAdded : s.featured)}
-              </span>
+            <HeroTags className={cn(hub && "desk:justify-center", showCollection && "desk:hidden")}>
+              {badges}
+              {!recommendationsHref && (
+                <span className="text-sm leading-5 font-semibold text-fg-body max-desk:text-[13px] max-desk:leading-[18px]">
+                  {kicker ?? (hub && target?.resume ? m.continueWatching : isNew ? m.recentlyAdded : s.featured)}
+                </span>
+              )}
             </HeroTags>
+            {recommendationsHref ? (
+              <HeroRecommendationsHeading label={heroLabel} href={recommendationsHref} />
+            ) : hub && onSeeAll && (
+              <div className="hidden justify-center desk:flex">
+                <HeroCollectionPill label={heroLabel} onSeeAll={onSeeAll} />
+              </div>
+            )}
             <HeroTitle as={headingLevel} className={hub
-              ? cn(phoneHeroTitleClass(show.title), "max-desk:mt-2.5", featuredTitleClass(show.title))
+              ? cn(phoneHeroTitleClass(show.title), recommendationsHref ? "max-desk:mt-0" : "max-desk:mt-2.5", featuredTitleClass(show.title))
               : "text-[clamp(36px,3.8vw,56px)]"}>
               {hub ? <Link href={`/series/${show.id}`}>{show.title}</Link> : show.title}
             </HeroTitle>
             <HeroMeta className={hub ? cn(heroMetaClass, "desk:justify-center") : undefined}>
+              {showCollection && <span className="hidden items-center gap-2 desk:inline-flex">{badges}</span>}
               {show.rating > 0 && <Rating value={show.rating} size="lg" />}
               {show.releaseYear > 0 && <span>{show.releaseYear}</span>}
               <span className="max-desk:font-bold max-desk:text-fg">

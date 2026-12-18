@@ -132,7 +132,7 @@ export function TransactionsView({
     : { title: t.wallet.noWithdrawals, icon: ArrowUpIcon };
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-gutter pb-8 desk:max-w-[calc(1120px+2*var(--mq-gutter))] desk:pt-[clamp(20px,2.4vw,36px)]">
+    <div className="app-content-width pb-8 desk:pt-[clamp(20px,2.4vw,36px)]">
       <div className="max-desk:sticky max-desk:top-[var(--shell-bar-h)] max-desk:z-30 max-desk:-mx-gutter max-desk:border-b max-desk:border-hairline max-desk:bg-ground/88 max-desk:px-gutter max-desk:pt-3 max-desk:pb-2 max-desk:backdrop-blur-xl desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(280px,0.75fr)] desk:items-center desk:gap-x-6 desk:gap-y-5">
         <div className="desk:flex desk:items-center desk:gap-3">
           <Link href="/wallet" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center">

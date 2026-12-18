@@ -157,7 +157,7 @@ export const SeriesWideCard = memo(function SeriesWideCard({ series }: { series:
           </span>
         )}
       </span>
-      <span className="mt-2.5 block truncate text-[15px] leading-5 font-bold text-fg transition-colors duration-150 group-hover/card:text-link">
+      <span className="mt-2.5 block truncate text-card-title text-fg transition-colors duration-150 group-hover/card:text-link">
         {series.title}
       </span>
       <span className="block truncate text-[13px] leading-[18px] text-fg-faint tabular-nums">

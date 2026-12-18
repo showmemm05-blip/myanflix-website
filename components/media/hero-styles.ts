@@ -26,10 +26,6 @@ export function featuredTitleClass(title: string) {
   );
 }
 
-export function heroTitleClass(title: string) {
-  return cn("desk:text-display desk:line-clamp-2 desk:wrap-anywhere", heroTitleSpacing(title));
-}
-
 export function heroSynopsisClass(description: string) {
   return cn(
     "max-desk:mt-2 max-desk:text-sm max-desk:leading-5 max-desk:text-fg-muted desk:max-w-full desk:text-lg desk:text-balance",

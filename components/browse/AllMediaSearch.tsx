@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Search, X } from "lucide-react";
 import { BookCard } from "@/components/cards/BookCard";
 import { PersonDisc } from "@/components/cards/PersonDisc";
 import { ErrorState } from "@/components/empty/ErrorState";
@@ -19,6 +18,7 @@ import { useSection } from "@/lib/i18n/sections/define";
 import { searchText } from "@/lib/i18n/sections/search";
 import { actorService } from "@/services/api/actorService";
 import { BrowseSurface } from "./BrowseSurface";
+import { MediaSearchField } from "./MediaSearchField";
 import { BrowseCategoriesEntry, RecentSearches, TrendingSearches } from "./SearchIdle";
 import { useRecentSearches } from "./recent-searches";
 
@@ -45,7 +45,7 @@ function AllMediaSearch({ initial }: { initial: string }) {
   const term = search.effectiveTerm;
   const recent = useRecentSearches(user?.id ?? null);
   const movies = useMoviesInfinite({ search: term, limit: 6 }, { enabled: Boolean(term) });
-  const shows = useSeriesInfinite({ search: term, limit: 6 }, { enabled: Boolean(term) });
+  const shows = useSeriesInfinite({ search: term, searchContext: "combined", limit: 6 }, { enabled: Boolean(term) });
   const books = useBooksInfinite({ search: term, limit: 6 }, { enabled: Boolean(term) && isAuthenticated });
   const trending = useMoviesInfinite({ sort: "mostViewed", limit: 10 }, { enabled: !term });
   const actors = useQuery({
@@ -67,29 +67,22 @@ function AllMediaSearch({ initial }: { initial: string }) {
   const hasErrors = Boolean(term) && (movies.isError || shows.isError || (isAuthenticated && books.isError));
 
   return (
-    <div className="app-content-width app-hub mq-rise">
+    <div className="mq-rise px-gutter pb-9">
       <h1 className="sr-only">{t.nav.search}</h1>
-      <form className="flex w-full max-w-[800px] items-center gap-2" role="search"
+      <form role="search"
         onSubmit={(event) => {
           event.preventDefault();
           recent.remember(search.term);
           router.replace(searchHref("all", search.term), { scroll: false });
         }}>
-        <Link href="/media" aria-label={t.common.back} className="app-search-pill grid size-11 shrink-0 place-items-center"><ChevronLeft size={22} /></Link>
-        <div className="app-search-pill flex min-w-0 flex-1 items-center gap-3 px-4 focus-within:border-link">
-          <Search size={21} aria-hidden />
-          <input value={search.term} onChange={(event) => search.setTerm(event.target.value)} type="search" maxLength={100}
-            enterKeyHint="search" autoComplete="off" aria-label={t.nav.search} placeholder={t.nav.search}
-            className="h-11 min-w-0 flex-1 appearance-none bg-transparent text-base text-fg outline-none [&::-webkit-search-cancel-button]:hidden" />
-          {search.term && <button type="button" onClick={search.clear} aria-label={t.browse.clearSearch}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full"><X size={18} /></button>}
-        </div>
+        <MediaSearchField value={search.term} placeholder={t.nav.search} maxLength={100}
+          onChange={(event) => search.setTerm(event.target.value)} onClear={search.clear} />
       </form>
       <nav aria-label={s.searchIn} className="mq-rail mt-4 flex gap-2 overflow-x-auto pb-1">
         <Link href={searchHref("all", search.term)} aria-current="page"
           className="app-scope-chip flex h-9 shrink-0 items-center rounded-full bg-play px-4 text-sm font-extrabold text-ink hover:text-ink">{t.search.all}</Link>
         {groups.map(({ key, label }) => (
-          <Link key={key} href={searchHref(key, search.term)} className="app-search-pill flex h-9 min-h-0 shrink-0 items-center px-4 text-sm font-bold">{label}</Link>
+          <Link key={key} href={searchHref(key, search.term)} className="app-scope-chip app-search-pill flex h-9 shrink-0 items-center px-4 text-sm font-bold">{label}</Link>
         ))}
       </nav>
       {search.isTooShort && <p className="mt-3 text-sm text-gold">{t.browse.searchMinLength(2)}</p>}

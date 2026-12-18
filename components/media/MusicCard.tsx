@@ -41,7 +41,7 @@ export function AlbumCard({ album }: { album: MusicAlbum }) {
           {album.title}
         </span>
       </span>
-      <span className="mt-2.5 block truncate text-[15px] leading-5 font-bold text-fg transition-colors duration-150 group-hover/card:text-link">
+      <span className="mt-2.5 block truncate text-card-title text-fg transition-colors duration-150 group-hover/card:text-link">
         {album.title}
       </span>
       <span className="block truncate text-[13px] leading-[18px] text-fg-faint tabular-nums">
@@ -75,7 +75,7 @@ export function TrackRow({ track, index }: { track: MusicTrack; index: number })
         <FallbackArt seed={track.album} variant="poster" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] leading-5 font-bold text-fg">{track.title}</span>
+        <span className="block truncate text-card-title text-fg">{track.title}</span>
         <span className="block truncate text-[13px] leading-[18px] text-fg-faint">{m.trackSub(track.artist, track.album)}</span>
       </span>
       <span className="shrink-0 text-[13px] text-fg-faint tabular-nums">{formatTimecode(track.durationSeconds)}</span>

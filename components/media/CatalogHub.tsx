@@ -18,7 +18,7 @@ import { Row, RowSkeleton, RowStack } from "@/components/system";
 import { ErrorState } from "@/components/empty/ErrorState";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
 import { useMovieFacets, useMoviesInfinite, useRecommendedMovies } from "@/hooks/use-movies";
-import { useSeriesFacets, useSeriesInfinite } from "@/hooks/use-series";
+import { useRecommendedSeries, useSeriesFacets, useSeriesInfinite } from "@/hooks/use-series";
 import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
@@ -243,7 +243,7 @@ function MoviesHub() {
 
   if (pageFailed) {
     return (
-      <div className="px-gutter pt-[clamp(96px,10vw,160px)] pb-[120px]">
+      <div className="app-content-width pt-[clamp(96px,10vw,160px)] pb-[120px]">
         <h1 className="sr-only">{m.movies}</h1>
         <ErrorState
           title={m.loadMoviesFailed}
@@ -421,6 +421,8 @@ function SeriesRow({
 
 function SeriesHub() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const recommendations = useRecommendedSeries(user?.id);
   const m = useSection(mediaText);
   const catalog = useCatalogFilters("media");
   const {
@@ -464,9 +466,10 @@ function SeriesHub() {
   const total = infinite.data?.pages[0]?.total;
   const countReady = total !== undefined && !infinite.isPlaceholderData && !isDebouncing;
 
-  const heroPicks = recent.data ?? [];
-  const heroLoading = recent.isLoading;
-  const pageFailed = recent.isError && infinite.isError && series.length === 0;
+  const personalPicks = recommendations.data?.pages[0]?.items;
+  const heroPicks = personalPicks?.length ? personalPicks : recent.data ?? [];
+  const heroLoading = !heroPicks.length && (recent.isLoading || recommendations.isLoading);
+  const pageFailed = !heroPicks.length && recent.isError && infinite.isError && series.length === 0;
 
   useScrollMemory("myanflix-media-scroll:series", hydrated && !heroLoading && !infinite.isLoading);
 
@@ -520,7 +523,7 @@ function SeriesHub() {
 
   if (pageFailed) {
     return (
-      <div className="px-gutter pt-[clamp(96px,10vw,160px)] pb-[120px]">
+      <div className="app-content-width pt-[clamp(96px,10vw,160px)] pb-[120px]">
         <h1 className="sr-only">{m.series}</h1>
         <ErrorState
           title={m.loadSeriesFailed}
@@ -539,7 +542,11 @@ function SeriesHub() {
       {heroLoading ? (
         <HubSkeleton label={m.loadingSeries} rows={[]} />
       ) : heroPicks.length > 0 ? (
-        <SeriesHero series={heroPicks} />
+        <SeriesHero
+          series={heroPicks}
+          recommendationsHref={personalPicks?.length ? "/media/series/recommended" : undefined}
+          onSeeAll={seeAll({})}
+        />
       ) : (
         <h1 className="px-gutter pt-10 pb-2 text-title text-fg desk:mx-auto desk:max-w-[var(--mq-shell-width)]">{m.series}</h1>
       )}

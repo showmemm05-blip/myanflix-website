@@ -12,7 +12,7 @@ export function LuckyHeader({ back, balance }: { back?: string; balance?: number
   return (
     <header className="mb-4 flex min-h-11 items-center justify-between gap-2">
       <LotteryBack href={back} />
-      <h1 className="flex items-center gap-1.5 text-lg leading-tight font-black text-gold desk:text-title">
+      <h1 className="flex items-center gap-1.5 text-title text-gold max-desk:text-lg max-desk:leading-tight max-desk:tracking-normal">
         <Gift size={20} aria-hidden className="shrink-0" />{labels.luckyDraw}
       </h1>
       {balance !== undefined ? (

@@ -149,10 +149,10 @@ export function SeeAllAction({ href, onClick, label, ariaLabel, tone = "text" }:
 }) {
   const s = useSection(shellText);
   const className = cn(
-    "rounded-[6px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
+    "rounded-[6px] text-sm leading-5 font-extrabold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
     tone === "text"
-      ? "inline-flex min-h-11 items-center justify-end gap-0.5 pl-2 text-sm leading-5 font-extrabold text-fg hover:opacity-80 active:opacity-70"
-      : "mq-link text-[15px] leading-5",
+      ? "inline-flex min-h-11 items-center justify-end gap-0.5 pl-2 text-fg hover:opacity-80 active:opacity-70"
+      : "mq-link shrink-0",
   );
   const content = (
     <>

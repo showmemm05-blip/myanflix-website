@@ -6,8 +6,10 @@ import { SearchRoute } from "@/components/browse/AllMediaSearch";
 /** All-media search and the scoped results linked from its tabs. */
 export default function SearchPage() {
   return (
-    <Suspense fallback={<BrowseSurfaceSkeleton />}>
-      <SearchRoute />
-    </Suspense>
+    <div className="mx-auto w-full max-w-[var(--mq-shell-width)] pt-6 max-desk:pt-4 max-desk:[--mq-gutter:16px]">
+      <Suspense fallback={<BrowseSurfaceSkeleton />}>
+        <SearchRoute />
+      </Suspense>
+    </div>
   );
 }

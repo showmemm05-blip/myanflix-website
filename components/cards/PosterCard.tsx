@@ -124,7 +124,7 @@ function PosterCardImpl({
         )}
       </span>
 
-      <span className="mt-2.5 block truncate text-[15px] leading-5 font-bold text-fg transition-colors duration-150 group-hover/card:text-link">
+      <span className="mt-2.5 block truncate text-card-title text-fg transition-colors duration-150 group-hover/card:text-link">
         {title}
       </span>
       {(meta || hasRating) && (

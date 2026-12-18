@@ -12,6 +12,8 @@ import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import { ShareDialog } from "@/components/modals/ShareDialog";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { seriesToBrowseItem } from "@/components/browse/browse-item";
+import { seriesActorHref } from "@/components/browse/series-actor-links";
+import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "@/components/media/hero-styles";
 import {
   Artwork,
   CheckIcon,
@@ -56,6 +58,7 @@ import {
 } from "../../movie/_detail/DetailPanels";
 
 const SERIES_HREF = "/media/movies?tab=series";
+const SERIES_DETAIL_WIDTH = "mx-auto w-full max-w-[var(--mq-shell-width)]";
 
 export default function SeriesDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -151,7 +154,13 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
   const resumeEpisode = resumeIndex >= 0 ? ordered[resumeIndex] : null;
   const upNextEpisode = resumeIndex >= 0 ? (ordered[resumeIndex + 1] ?? null) : null;
 
-  if (isLoading) return <TitleSkeleton kind="title" label={s.loadingTitle} />;
+  if (isLoading) {
+    return (
+      <div className={SERIES_DETAIL_WIDTH}>
+        <TitleSkeleton kind="title" label={s.loadingTitle} />
+      </div>
+    );
+  }
 
   if (!series) {
     return (
@@ -177,8 +186,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
     name: actor.name,
     role: s.actor,
     imageUrl: actor.imageUrl,
-    // There is no series-by-actor filter; the movie catalog by this actor is the closest page.
-    href: `/media/movies?tab=movies&actorIds=${encodeURIComponent(actor.id)}`,
+    href: seriesActorHref(actor.id, { seriesId: id }),
   }));
 
   const moreSeries = (sameGenre?.items ?? [])
@@ -214,6 +222,8 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
   return (
     <div className="flex flex-col">
       <DetailHero
+        className="app-series-detail-hero"
+        copyClassName="desk:text-shadow-[0_2px_11px_#0006]"
         imageUrl={series.coverUrl ?? series.posterUrl}
         seed={series.title}
         backHref={SERIES_HREF}
@@ -225,11 +235,17 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
           <span className="text-sm leading-5 font-semibold text-fg-body">{t.nav.series}</span>
         </HeroTags>
 
-        <HeroTitle className="max-w-3xl">
+        <HeroTitle
+          className={cn(
+            phoneHeroTitleClass(series.title),
+            featuredTitleClass(series.title),
+            "desk:line-clamp-none",
+          )}
+        >
           <span id={titleId}>{series.title}</span>
         </HeroTitle>
 
-        <HeroMeta>
+        <HeroMeta className={heroMetaClass}>
           {/* 0 means "not rated" and shows nothing. */}
           {series.rating > 0 && (
             <span>
@@ -255,7 +271,11 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
           ]}
         />
 
-        {description && <HeroSynopsisToggle>{description}</HeroSynopsisToggle>}
+        {description && (
+          <HeroSynopsisToggle className={cn(heroSynopsisClass(description), "desk:max-w-[58ch]")}>
+            {description}
+          </HeroSynopsisToggle>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-3">
           {isAuthLoading ? (
@@ -351,7 +371,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
         )}
       </DetailHero>
 
-      <div className="mt-8 flex flex-col gap-[clamp(36px,3.4vw,52px)]">
+      <div className={cn(SERIES_DETAIL_WIDTH, "mt-8 flex flex-col gap-[clamp(36px,3.4vw,52px)]")}>
         <DetailColumns
           asideLabel={s.aboutSeries}
           aside={<DetailsPanel facts={facts} />}
@@ -497,11 +517,11 @@ function EpisodeRow({
 
   const body = (
     <>
-      <span aria-hidden className="w-8 shrink-0 text-center text-[22px] leading-7 font-extrabold text-fg-faint tabular-nums max-desk:hidden">
+      <span aria-hidden className="w-8 shrink-0 text-center text-[22px] leading-7 font-extrabold text-fg-faint tabular-nums max-desk:hidden @max-sm:hidden">
         {episode.episodeNumber ?? "—"}
       </span>
 
-      <span className="relative block aspect-video w-[clamp(168px,15vw,224px)] shrink-0 overflow-hidden rounded-[12px] bg-raised max-desk:w-32">
+      <span className="relative block aspect-video w-[clamp(168px,15vw,224px)] max-w-[48%] shrink-0 overflow-hidden rounded-[12px] bg-raised max-desk:w-32">
         <Artwork src={episode.coverUrl ?? episode.posterUrl} seed={`${title}-${episode.id}`} variant="landscape" sizes="224px" zoomOnHover={false} />
         <span aria-hidden className="absolute top-2 left-2 h-5 max-w-[calc(100%-40px)] truncate rounded-[4px] bg-art-badge px-1.5 text-[11px] leading-5 font-extrabold whitespace-nowrap text-fg tabular-nums">
           {s.episodeCode(season, number)}
@@ -539,9 +559,9 @@ function EpisodeRow({
         )}
       </span>
 
-      <span className="min-w-0 flex-1">
+      <span className={cn("min-w-0 flex-1", lock === "signIn" && "basis-24")}>
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="text-base leading-[22px] font-extrabold text-fg">{title}</span>
+          <span className="text-base leading-[22px] font-extrabold wrap-anywhere text-fg">{title}</span>
           {upNext && (
             <span className="h-5 rounded-[4px] bg-crimson-soft px-[7px] text-[11px] leading-5 font-extrabold tracking-[0.06em] text-link [&:lang(my)]:tracking-normal">
               {s.upNextTag}
@@ -573,7 +593,7 @@ function EpisodeRow({
       {/* Guests need the words on every width — a plain padlock reads as
           "subscribe", and this label is the row's only sign-in cue. */}
       {lock === "signIn" && (
-        <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-tonal-soft px-3 text-[13px] font-extrabold text-fg">
+        <span className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-tonal-soft px-3 text-[13px] font-extrabold text-fg">
           <LogIn className="size-3.5" strokeWidth={1.75} />
           {t.movieDetail.signInToWatch}
         </span>
@@ -582,7 +602,9 @@ function EpisodeRow({
   );
 
   const rowClass = cn(
-    "group/ep flex w-full cursor-pointer items-center gap-[clamp(12px,1.4vw,20px)] rounded-[16px] border-0 p-3 text-left text-fg transition-colors duration-150 outline-none hover:bg-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
+    "group/ep @container flex w-full cursor-pointer items-center gap-[clamp(12px,1.4vw,20px)] rounded-[16px] border-0 p-3 text-left text-fg transition-colors duration-150 outline-none hover:bg-popover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
+    // Let the sign-in label wrap to a new line before it crowds out the title.
+    lock === "signIn" && "flex-wrap",
     inProgress ? "bg-surface" : "bg-transparent",
   );
 

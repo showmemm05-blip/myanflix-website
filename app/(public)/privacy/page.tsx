@@ -103,8 +103,8 @@ export default function PrivacyPage() {
   }, [p.sections]);
 
   return (
-    <div className="px-gutter pt-[clamp(40px,5vw,72px)]">
-      <div className="mx-auto max-w-[1120px]">
+    <div className="app-content-width pt-[clamp(40px,5vw,72px)]">
+      <div className="max-w-[1120px]">
         <header id="privacy-top" className="mq-rise max-w-[760px] scroll-mt-[calc(var(--shell-bar-h)+24px)]">
           <p className="text-kicker [:lang(my)_&]:text-sm [:lang(my)_&]:leading-[22px] [:lang(my)_&]:normal-case">
             {p.kicker}

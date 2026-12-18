@@ -246,7 +246,7 @@ export function HubSkeleton({ label, rows = ["poster", "poster"] }: { label?: st
         className="mq-skeleton h-[clamp(600px,56vw,820px)] rounded-none bg-surface"
         style={{ marginTop: "calc(-1 * var(--shell-bar-h, 124px))" }}
       />
-      <RowStack className="mt-2">
+      <RowStack className="mx-auto mt-2 w-full max-w-[var(--mq-shell-width)]">
         {rows.map((kind, i) => (
           <RowSkeleton key={i} kind={kind} count={kind === "landscape" ? 5 : 8} />
         ))}

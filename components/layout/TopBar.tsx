@@ -100,7 +100,7 @@ export function AuthTopBarHeader() {
   const centeredBrand = pathname === "/login";
   return (
     <header className={cn(
-      "flex h-[72px] items-center justify-between gap-4 px-gutter max-desk:h-[60px]",
+      "app-content-width flex h-[72px] items-center justify-between gap-4 max-desk:h-[60px]",
       centeredBrand && "max-desk:justify-end",
     )}>
       <Brand className={centeredBrand ? "max-desk:hidden" : undefined} />

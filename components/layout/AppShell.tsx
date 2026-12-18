@@ -84,7 +84,8 @@ function ShellFrame({
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const withStrip = variant === "default" && isMediaHubRoute(pathname) &&
-    pathname !== "/media/movies/recommended" && pathname !== "/media/categories" && pathname !== "/media/genre";
+    pathname !== "/media/movies/recommended" && pathname !== "/media/series/recommended" &&
+    pathname !== "/media/categories" && pathname !== "/media/genre";
   const overHero = variant === "default" && Boolean(shell?.overHero);
   const setSlot = shell?.setSlot;
 

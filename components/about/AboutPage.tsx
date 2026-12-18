@@ -10,8 +10,8 @@ export function AboutPage({ tmdbLogoSrc }: { tmdbLogoSrc: string | null }) {
   const a = useSection(aboutText);
 
   return (
-    <div className="px-gutter pt-[clamp(40px,5vw,72px)]">
-      <div className="mx-auto max-w-[1120px]">
+    <div className="app-content-width pt-[clamp(40px,5vw,72px)]">
+      <div className="max-w-[1120px]">
         <div className="max-w-[720px]">
           <header className="mq-rise">
             <h1>
