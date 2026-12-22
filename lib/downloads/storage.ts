@@ -17,6 +17,13 @@ export interface DownloadItem {
   captions?: { label: string; language: string; vtt: string }[];
   missingCaptions?: boolean;
   key: CryptoKey;
+  /**
+   * Set on a title saved as the video's own pieces: each saved piece's size.
+   * Older downloads are one MP4 and do not have it.
+   */
+  pieces?: number[];
+  /** The playlist those pieces play from. */
+  playlist?: string;
 }
 
 export function supported() {
@@ -85,19 +92,19 @@ export async function eraseParts(item: DownloadItem) {
   }
 }
 
-function aad(item: DownloadItem, offset: number) {
-  return new TextEncoder().encode([item.owner, item.id, item.version, offset].join("/"));
+function aad(item: DownloadItem, name: number | string) {
+  return new TextEncoder().encode([item.owner, item.id, item.version, name].join("/"));
 }
 
 // Each part commits separately. This avoids copying an entire multi-GB movie
 // to a temporary file every time a transfer is resumed or checkpointed.
-export async function writePart(item: DownloadItem, bytes: ArrayBuffer) {
+async function seal(item: DownloadItem, name: number | string, bytes: ArrayBuffer) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt({
-    name: "AES-GCM", iv, additionalData: aad(item, item.written),
+    name: "AES-GCM", iv, additionalData: aad(item, name),
   }, item.key, bytes);
   const dir = await (await folder()).getDirectoryHandle(directory(item), { create: true });
-  const file = await dir.getFileHandle(String(item.written), { create: true });
+  const file = await dir.getFileHandle(String(name), { create: true });
   const writer = await file.createWritable();
   try {
     await writer.write(new Blob([iv, sealed]));
@@ -108,13 +115,29 @@ export async function writePart(item: DownloadItem, bytes: ArrayBuffer) {
   }
 }
 
-export async function readPart(item: DownloadItem, offset: number) {
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset >= item.bytes || offset % PART_BYTES) throw new Error();
+async function unseal(item: DownloadItem, name: number | string, length: number) {
   const dir = await (await folder()).getDirectoryHandle(directory(item));
-  const file = await (await dir.getFileHandle(String(offset))).getFile();
-  if (file.size !== Math.min(PART_BYTES, item.bytes - offset) + 28) throw new Error();
+  const file = await (await dir.getFileHandle(String(name))).getFile();
+  if (file.size !== length + 28) throw new Error();
   const data = new Uint8Array(await file.arrayBuffer());
   return crypto.subtle.decrypt({
-    name: "AES-GCM", iv: data.subarray(0, 12), additionalData: aad(item, offset),
+    name: "AES-GCM", iv: data.subarray(0, 12), additionalData: aad(item, name),
   }, item.key, data.subarray(12));
+}
+
+/** One MP4 part, named by where it starts. */
+export const writePart = (item: DownloadItem, bytes: ArrayBuffer) => seal(item, item.written, bytes);
+
+export async function readPart(item: DownloadItem, offset: number) {
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset >= item.bytes || offset % PART_BYTES) throw new Error();
+  return unseal(item, offset, Math.min(PART_BYTES, item.bytes - offset));
+}
+
+/** The next video piece. Its size goes into `item.pieces` once this returns. */
+export const writePiece = (item: DownloadItem, bytes: ArrayBuffer) => seal(item, "p" + item.pieces!.length, bytes);
+
+export async function readPiece(item: DownloadItem, index: number) {
+  const length = item.pieces?.[index];
+  if (!length) throw new Error();
+  return unseal(item, "p" + index, length);
 }

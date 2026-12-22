@@ -39,6 +39,36 @@ export function validRange(status: number, contentRange: string | null, start: n
     (status === 200 && start === 0 && end === total - 1 && total <= PART_BYTES);
 }
 
+/**
+ * A locked stream playlist as the server sends it, turned into the pieces to
+ * fetch and the playlist to play them from once they are saved unlocked.
+ */
+export function parsePlaylist(text: string) {
+  const names: string[] = [];
+  const local: string[] = [];
+  let iv: string | undefined;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("#EXT-X-KEY:")) {
+      const match = /^#EXT-X-KEY:METHOD=AES-128,URI="lock\.key",IV=0x([0-9a-f]{32})$/.exec(line);
+      if (!match || iv) return null;
+      iv = match[1];
+    } else if (/^#EXT-X-(MAP|BYTERANGE)/.test(line)) {
+      return null;
+    } else if (line.startsWith("#")) {
+      local.push(line);
+    } else {
+      // Only a plain file next to the playlist: never another path or host.
+      if (!/^[\w-]+\.ts$/.test(line)) return null;
+      local.push(names.length + ".ts");
+      names.push(line);
+    }
+  }
+  if (!iv || !names.length || local[0] !== "#EXTM3U" || !local.includes("#EXT-X-ENDLIST")) return null;
+  return { names, iv, playlist: local.join("\n") + "\n" };
+}
+
 export function asVtt(raw: string): string | null {
   const text = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
   if (text.startsWith("WEBVTT")) return text + "\n";

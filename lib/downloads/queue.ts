@@ -38,7 +38,11 @@ function edit<T>(run: () => Promise<T>) {
 export async function enqueue(owner: string, movie: Movie, quality: Quality) {
   if (!UUID.test(movie.id) || currentOwner() !== owner) throw new Error();
   void navigator.storage.persist?.().catch(() => false);
-  const [, posterUrl] = await Promise.all([prepareShell(), thumbnail(movie.posterUrl ?? movie.coverUrl)]);
+  const [, posterUrl, { default: Hls }] = await Promise.all([
+    prepareShell(), thumbnail(movie.posterUrl ?? movie.coverUrl),
+    // Loaded here so pages that only resume downloads do not carry the player.
+    import("hls.js"),
+  ]);
   const deviceId = await installation();
   const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   await edit(async () => {
@@ -47,6 +51,8 @@ export async function enqueue(owner: string, movie: Movie, quality: Quality) {
     await putItem({
       owner, id: movie.id, key, deviceId, quality, created: Date.now(), written: 0, bytes: 0, state: "queued",
       movie: { ...movie, actors: [], categories: [], posterUrl, coverUrl: null },
+      // Saved piece by piece, with no wait, wherever pieces can be played back.
+      ...(Hls.isSupported() && { pieces: [] }),
     });
   });
   broadcast();

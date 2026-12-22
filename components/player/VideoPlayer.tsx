@@ -72,6 +72,7 @@ import { adService, type AdEventName, type AdSession, type VideoAd } from "@/ser
 import { ApiError } from "@/services/api/apiClient";
 import { createPrefetchSystem, type PrefetchHandle } from "@/lib/streaming/PrefetchController";
 import { createRecoveryBudget, decideNativeError, requestFreshLink, type PlaybackFailure } from "@/lib/streaming/linkRecovery";
+import { createKeyLoader } from "@/lib/streaming/lockKey";
 import { qualityLabel } from "@/lib/streaming/qualityLabel";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useNetworkQuality } from "@/lib/hooks/use-network-quality";
@@ -317,7 +318,9 @@ export function VideoPlayer({ movieId, local, onBack }: {
     isLoading: isStreamLoading,
   } = useQuery({
     queryKey: local ? ["local-stream", movieId] : ["stream", movieId],
-    queryFn: () => videoService.getStreamInfo(movieId),
+    // Only hls.js can be handed the key, so an older Safari, which plays the
+    // link itself, asks for a plain one.
+    queryFn: () => videoService.getStreamInfo(movieId, Hls.isSupported()),
     enabled: canWatch && !local,
     retry: false,
     // The playlist URL carries an expiring signed token, and the player
@@ -330,7 +333,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
     refetchOnReconnect: false,
   });
 
-  const streamInfo = local ? { playlistUrl: local.url } : canWatch ? onlineStream : undefined;
+  const streamInfo = local ? { playlistUrl: local.url, key: undefined } : canWatch ? onlineStream : undefined;
 
   /**
    * This viewing's advertising (`POST /ads/session`): the pre-roll
@@ -666,6 +669,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
   useEffect(() => {
     const video = videoRef.current;
     const playlistUrl = streamInfo?.playlistUrl;
+    const lockKey = streamInfo?.key;
     if (!video || !playlistUrl || adStage !== "done") return;
 
     loadedFragmentCountRef.current = 0;
@@ -676,15 +680,39 @@ export function VideoPlayer({ movieId, local, onBack }: {
     setPlaybackFailure(null);
     nativeLinkRefetchedRef.current = false;
 
-    if (!local && Hls.isSupported()) {
+    // The subtitles on the element itself (a saved title's, or Safari's own),
+    // for the two cases with no hls.js list to ask. The menu mirrors the live
+    // track modes instead of holding its own idea of what is showing.
+    const watchTextTracks = () => {
+      const textTracks = video.textTracks;
+      const syncTextTracks = () => {
+        const tracks = subtitleTextTracks(textTracks);
+        setSubtitleTracks(tracks.map((track, index) => ({ index, name: track.label || track.language })));
+        // findIndex returns -1 when nothing is showing — the same sentinel.
+        if (!local) setSubtitleTrack(tracks.findIndex((track) => track.mode === "showing"));
+      };
+      syncTextTracks();
+      textTracks.addEventListener("addtrack", syncTextTracks);
+      textTracks.addEventListener("removetrack", syncTextTracks);
+      textTracks.addEventListener("change", syncTextTracks);
+      return () => {
+        textTracks.removeEventListener("addtrack", syncTextTracks);
+        textTracks.removeEventListener("removetrack", syncTextTracks);
+        textTracks.removeEventListener("change", syncTextTracks);
+      };
+    };
+
+    // A title saved as pieces plays through hls.js too, from this device.
+    if ((!local || local.loader) && Hls.isSupported()) {
       // Our own SegmentManager/CacheManager/DownloadManager/PrefetchManager stack owns the
       // real sliding cache window (PREFETCH_BEFORE/AFTER_SECONDS); hls.js's fLoader is swapped for one backed by that
       // cache, so hls.js's own fragment requests transparently become cache hits once
-      // PrefetchManager has already downloaded them.
-      const prefetchSystem = createPrefetchSystem(
+      // PrefetchManager has already downloaded them. A saved title needs none of it.
+      const prefetchSystem = local ? null : createPrefetchSystem(
         { beforeSeconds: PREFETCH_BEFORE_SECONDS, afterSeconds: PREFETCH_AFTER_SECONDS },
         { maxConcurrentDownloads: 3, maxCacheEntries: 60 },
       );
+      let stopCaptions: (() => void) | undefined;
       // The 403/410 recovery below sets resumePositionRef (the second
       // playback had reached); otherwise a "Resume" link's saved second
       // (H-27); -1 is hls.js's own "from the start".
@@ -705,7 +733,11 @@ export function VideoPlayer({ movieId, local, onBack }: {
       const recovery = createRecoveryBudget();
       let retryTimer: ReturnType<typeof setTimeout> | null = null;
       const hls = new Hls({
-        fLoader: prefetchSystem.loaderClass,
+        ...(prefetchSystem && { fLoader: prefetchSystem.loaderClass }),
+        // Locked pieces: the key is handed to hls.js, never fetched.
+        ...(lockKey && { loader: createKeyLoader(Hls.DefaultConfig.loader, lockKey) }),
+        // Saved pieces: read from this device, with the subtitles left to us.
+        ...(local && { loader: local.loader, renderTextTracksNatively: false }),
         // Without a cap, hls.js's own congestion-avoidance logic will happily buffer minutes
         // ahead on a fast connection — keep its ambition aligned with our actual cache window
         // instead of racing ahead of what PrefetchManager is managing.
@@ -729,8 +761,19 @@ export function VideoPlayer({ movieId, local, onBack }: {
             .map((level, index) => ({ label: qualityLabel(level), index }))
             .sort((a, b) => b.index - a.index),
         ];
-        setQualityLevels(levels);
-        prefetchRef.current = prefetchSystem.attach(hls, video);
+        if (prefetchSystem) {
+          setQualityLevels(levels);
+          prefetchRef.current = prefetchSystem.attach(hls, video);
+        }
+        // Added once the playlist is in: hls.js empties every track before that.
+        if (local) {
+          const removeCaptions = attachCaptions(video, local.item);
+          const unwatchTextTracks = watchTextTracks();
+          stopCaptions = () => {
+            unwatchTextTracks();
+            removeCaptions();
+          };
+        }
         // A rebuild after link recovery: the viewer was mid-sitting, so pick
         // up playing rather than sitting paused at the remembered second.
         // Likewise after the ad. (No autoplay on a plain first load — a
@@ -745,12 +788,15 @@ export function VideoPlayer({ movieId, local, onBack }: {
       // only exist once it has parsed — and hls.js re-emits this whenever the
       // active variant's subtitle group changes.
       hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, (_event, data) => {
+        if (local) return;
         setSubtitleTracks(data.subtitleTracks.map((track, index) => ({ index, name: track.name })));
         setSubtitleTrack(hls.subtitleTrack);
       });
       // hls.js honours DEFAULT=YES on its own, so the menu follows its choice
       // rather than assuming Off and silently disagreeing with what's on screen.
-      hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => setSubtitleTrack(data.id));
+      hls.on(Hls.Events.SUBTITLE_TRACK_SWITCH, (_event, data) => {
+        if (!local) setSubtitleTrack(data.id);
+      });
       // Cues still load and fire `cuechange`; the browser just paints nothing,
       // leaving SubtitleOverlay to render them as HTML it can actually wrap,
       // size and position.
@@ -760,7 +806,8 @@ export function VideoPlayer({ movieId, local, onBack }: {
         if (retryTimer) clearTimeout(retryTimer);
         retryTimer = null;
         hls.destroy();
-        setPlaybackFailure(reason);
+        // A saved title never touches the network, so that is never the fault.
+        setPlaybackFailure(local ? "media" : reason);
       };
       hls.on(Hls.Events.ERROR, (_event, data) => {
         // The decision table lives in lib/streaming/linkRecovery.ts; this
@@ -817,6 +864,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
         if (retryTimer) clearTimeout(retryTimer);
         prefetchRef.current?.destroy();
         prefetchRef.current = null;
+        stopCaptions?.();
         hls.destroy();
         hlsRef.current = null;
       };
@@ -848,27 +896,11 @@ export function VideoPlayer({ movieId, local, onBack }: {
       video.src = playlistUrl;
       const removeCaptions = local && attachCaptions(video, local.item);
 
-      // No hls.js instance to ask on this path — the same manifest renditions
-      // arrive as TextTracks on the element, and Safari may enable the
-      // DEFAULT=YES one itself, so the menu mirrors the live track modes
-      // instead of holding its own idea of what is showing.
-      const textTracks = video.textTracks;
-      const syncTextTracks = () => {
-        const tracks = subtitleTextTracks(textTracks);
-        setSubtitleTracks(tracks.map((track, index) => ({ index, name: track.label || track.language })));
-        // findIndex returns -1 when nothing is showing — the same sentinel.
-        if (!local) setSubtitleTrack(tracks.findIndex((track) => track.mode === "showing"));
-      };
-      syncTextTracks();
-      textTracks.addEventListener("addtrack", syncTextTracks);
-      textTracks.addEventListener("removetrack", syncTextTracks);
-      textTracks.addEventListener("change", syncTextTracks);
+      const unwatchTextTracks = watchTextTracks();
 
       return () => {
         video.removeEventListener("loadedmetadata", seekToStart);
-        textTracks.removeEventListener("addtrack", syncTextTracks);
-        textTracks.removeEventListener("removetrack", syncTextTracks);
-        textTracks.removeEventListener("change", syncTextTracks);
+        unwatchTextTracks();
         removeCaptions?.();
         video.pause();
         video.removeAttribute("src");
@@ -876,7 +908,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
       };
     }
     // commitMidroll / startAdSchedules are stable: the keys are still the link and adStage.
-  }, [local, streamInfo?.playlistUrl, refetchStreamLink, adStage, commitMidroll, startAdSchedules]);
+  }, [local, streamInfo?.playlistUrl, streamInfo?.key, refetchStreamLink, adStage, commitMidroll, startAdSchedules]);
 
   // Sync volume/speed to the actual media element.
   useEffect(() => {
@@ -1463,7 +1495,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
 
   const handleSubtitleTrackChange = useCallback((trackId: number) => {
     const hls = hlsRef.current;
-    if (hls) {
+    if (hls && !local) {
       // hls.js parses the rendition and renders its cues itself; -1 is Off.
       hls.subtitleTrack = trackId;
     } else if (videoRef.current) {
@@ -1474,7 +1506,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
       });
     }
     setSubtitleTrack(trackId);
-  }, []);
+  }, [local]);
 
   const exitFullscreen = useCallback(() => {
     setExpandedStage(false);

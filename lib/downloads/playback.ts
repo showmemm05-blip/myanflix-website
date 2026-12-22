@@ -1,10 +1,13 @@
+import { createLocalLoader, type LoaderClass } from "./localHls";
 import { canPlay, PART_BYTES } from "./policy";
 import { currentOwner, savedExpiry } from "./session";
-import { readPart, type DownloadItem } from "./storage";
+import { readPart, readPiece, type DownloadItem } from "./storage";
 
 export interface LocalSource {
   item: DownloadItem;
   url: string;
+  /** Set for a title saved as pieces: the player library reads them through it. */
+  loader?: LoaderClass;
   close: () => void;
 }
 
@@ -14,6 +17,20 @@ export function openPlayback(item: DownloadItem): LocalSource {
   const url = "/downloads/media/" + crypto.randomUUID();
   let open = true;
   const allowed = () => open && canPlay(currentOwner(), item, savedExpiry(item.owner), Date.now());
+  if (item.pieces?.length) {
+    // Read by this tab itself, so no worker is involved.
+    if (!allowed()) throw new Error("Unavailable");
+    const base = location.origin + url + "/";
+    const read = async (asked: string) => {
+      const name = asked.startsWith(base) ? asked.slice(base.length) : "";
+      const index = /^(\d+)\.ts$/.exec(name)?.[1];
+      if (!allowed() || (name !== "index.m3u8" && index === undefined)) throw new Error("Unavailable");
+      const data = index === undefined ? item.playlist! : await readPiece(item, Number(index));
+      if (!allowed()) throw new Error("Unavailable");
+      return data;
+    };
+    return { url: base + "index.m3u8", item, loader: createLocalLoader(read), close: () => { open = false; } };
+  }
   if (!navigator.serviceWorker.controller || !allowed()) throw new Error("Unavailable");
 
   async function respond(event: MessageEvent) {
