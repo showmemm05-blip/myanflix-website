@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 
-import { BookCard, BookCardSkeleton } from "@/components/cards/BookCard";
+import { BookCard } from "@/components/cards/BookCard";
 import { PersonDisc } from "@/components/cards/PersonDisc";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { ErrorState } from "@/components/empty/ErrorState";
@@ -17,11 +16,14 @@ import {
   type SeriesFilterState,
 } from "@/components/filters/filter-types";
 import { MEDIA_CHIP_HREF } from "@/components/layout/MediaChipStrip";
+import { InfiniteSentinel } from "@/components/media/CatalogParts";
+import type { CategoryPick } from "@/components/media/CategoriesOverlay";
+import { genreViewHref, type CategoryKind } from "@/components/media/media-data";
 import { CardGrid, GridLoadingMore, Row, SeeAllAction } from "@/components/system/Row";
-import { BookmarkIcon, ChevronDownIcon, FilterIcon, SearchIcon } from "@/components/system/icons";
+import { ChevronDownIcon, FilterIcon, SearchIcon } from "@/components/system/icons";
 import { Button } from "@/components/ui/button";
-import { useSeriesActors } from "@/hooks/use-actors";
-import { useBooks } from "@/hooks/use-books";
+import { useSearchPeople } from "@/hooks/use-search-people";
+import { useBooksInfinite } from "@/hooks/use-books";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
 import { useMovieFacets, useMoviesInfinite } from "@/hooks/use-movies";
 import { useSeriesFacets, useSeriesInfinite } from "@/hooks/use-series";
@@ -29,21 +31,18 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { formatDuration } from "@/lib/format";
 import { useSection } from "@/lib/i18n/sections/define";
+import { mediaText } from "@/lib/i18n/sections/media";
 import { searchText } from "@/lib/i18n/sections/search";
-import { shellText } from "@/lib/i18n/sections/shell";
 import { cn } from "@/lib/utils";
-import { movieService } from "@/services/api/movieService";
-import type { Movie } from "@/types/movie";
-import type { SeriesListItem, SeriesSortOption } from "@/types/series";
+import type { Book } from "@/types/book";
+import type { SeriesSortOption } from "@/types/series";
 import { BrowseBar, type BrowseTab } from "./BrowseBar";
 import { ActiveFilterPills } from "./ActiveFilterPills";
-import { InfiniteSentinel } from "@/components/media/CatalogParts";
 import { PosterGrid } from "./PosterGrid";
-import { PosterRail } from "./PosterRail";
-import { BrowseCategoriesEntry, IdleHeader, RecentSearches, TrendingSearches } from "./SearchIdle";
+import { BrowseCategoriesEntry, RecentSearches } from "./SearchIdle";
 import { movieToBrowseItem, seriesToBrowseItem, type BrowseItem } from "./browse-item";
 import { useRecentSearches } from "./recent-searches";
-import { SERIES_ACTORS_HREF, seriesActorHref } from "./series-actor-links";
+import { peopleHref, personHref } from "./people-links";
 
 const SCROLL_STORAGE_KEY = "myanflix-movies-scroll";
 
@@ -53,13 +52,17 @@ const FilterSheet = dynamic(() => import("@/components/filters/FilterSheet").the
   ssr: false,
 });
 
+const CategoriesOverlay = dynamic(() => import("@/components/media/CategoriesOverlay").then((mod) => mod.CategoriesOverlay), {
+  ssr: false,
+});
+
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 
 /** Search a media category with the catalogue's shared filters and pagination. */
 export function BrowseSurface() {
   const { t } = useLanguage();
   const sx = useSection(searchText);
-  const s = useSection(shellText);
+  const m = useSection(mediaText);
   const { isAuthenticated, isLoading: isAuthLoading, user } = useAuth();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -113,124 +116,63 @@ export function BrowseSurface() {
 
   const isMoviesTab = tab === "movies";
   const isCatalogTab = tab === "movies" || tab === "series";
-  /** Anything narrowing the list — a settled term, a filter, a non-default sort. */
-  const isNarrowed = Boolean(effectiveTerm) || activeCount > 0 || pills.length > 0;
-  /**
-   * The results view (SearchResults board): once a catalogue tab is
-   * narrowed, or a books search has a term.
-   */
-  const resultsView = isCatalogTab ? isNarrowed : tab === "books" && Boolean(effectiveTerm);
+  const kind: CategoryKind = tab === "music" ? "movies" : tab;
+  const resultsView = Boolean(effectiveTerm) || (isCatalogTab && (activeCount > 0 || pills.length > 0));
+  const canBrowse = hydrated && tab !== "music" && (kind !== "books" || isAuthenticated);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categories, setCategories] = useState<Partial<Record<CategoryKind, { pick: CategoryPick; label: string }>>>({});
+  // Discovery picks belong to one tab. A search or advanced filter uses its own query.
+  const selection = resultsView ? undefined : categories[kind];
+  const pick = selection?.pick ?? "all";
+  const categoryId = pick.startsWith("category:") ? pick.slice("category:".length) : undefined;
+  const categoryQuery = {
+    ...(categoryId && { categoryId }),
+    ...(pick.startsWith("genre:") && { genres: [pick.slice("genre:".length)] }),
+    ...(pick.startsWith("language:") && { languages: [pick.slice("language:".length)] }),
+    ...(pick.startsWith("type:") && { countries: [pick.slice("type:".length)] }),
+  };
 
-  const trending = useQuery({
-    queryKey: ["search", "trending"],
-    queryFn: ({ signal }) => movieService.getMovies({ sort: "mostViewed", limit: 10 }, { signal }).then((page) => page.items),
-    enabled: isMoviesTab && !resultsView,
-  });
-  const topRated = useQuery({
-    queryKey: ["home", "top-rated"],
-    queryFn: () => movieService.getTopRated(),
-    enabled: isMoviesTab && !resultsView,
-  });
   const movieFacets = useMovieFacets({ enabled: isMoviesTab && filtersOpen });
-  // Series facets feed only the Series tab (its genre chips and its filter sheet).
-  const seriesFacets = useSeriesFacets({ enabled: tab === "series" });
-
-  // Every request below waits for the saved filters/search to be read
-  // (`hydrated`), so it goes out once, with them. The movie grid is only
-  // asked for when something on the Movies tab shows it: the results grid, or
-  // the open Sort & filter sheet (its "Show N results" count comes from this
-  // grid's total). The idle Search page shows rails instead.
-  const moviesInfinite = useMoviesInfinite(movieQuery, {
-    enabled: hydrated && isMoviesTab && (resultsView || filtersOpen),
-  });
-  const seriesInfinite = useSeriesInfinite(seriesQuery, { enabled: hydrated && tab === "series" });
-  const showActors = tab === "series" && !pills.length;
-  const actorsQuery = useSeriesActors(effectiveTerm, { enabled: hydrated && showActors });
-  const actorPage = showActors ? actorsQuery.data?.pages[0] : undefined;
-
-  // Books are searched server-side on the same settled term the movies grid
-  // uses (the tab renders from this query alone). The library is
-  // members-only, so a guest never fires the request — the tab shows a
-  // sign-in prompt instead.
-  const booksQuery = useBooks(
-    { limit: 60, search: effectiveTerm || undefined },
-    { enabled: isAuthenticated },
+  const seriesFacets = useSeriesFacets({ enabled: tab === "series" && filtersOpen });
+  const moviesInfinite = useMoviesInfinite(
+    { ...movieQuery, ...(isMoviesTab && categoryQuery) },
+    { enabled: hydrated && isMoviesTab },
   );
-
-  /**
-   * One "we're working on it" signal covering BOTH halves of the wait: the
-   * debounce window and the request itself — of whichever query the visible
-   * tab actually renders.
-   */
-  const resultsInfinite = tab === "series" ? seriesInfinite : moviesInfinite;
-  const isSearching = isDebouncing || resultsInfinite.isFetching || (showActors && actorsQuery.isLoading);
-  /**
-   * The grid is showing the PREVIOUS key's results while this one loads (see
-   * `keepPreviousData` in the infinite hooks). While true, the heading and the
-   * count would be captioning the wrong pictures — the count is withheld and
-   * the grid recedes instead.
-   */
-  const moviesAreStale = moviesInfinite.isPlaceholderData;
-  const seriesAreStale = seriesInfinite.isPlaceholderData;
-
-  const movies: Movie[] = useMemo(
-    () => moviesInfinite.data?.pages.flatMap((p) => p.items) ?? [],
-    [moviesInfinite.data],
+  const seriesInfinite = useSeriesInfinite(
+    { ...seriesQuery, ...(tab === "series" && categoryQuery) },
+    { enabled: hydrated && tab === "series" },
   );
-  const series: SeriesListItem[] = useMemo(
-    () => seriesInfinite.data?.pages.flatMap((p) => p.items) ?? [],
-    [seriesInfinite.data],
+  const booksQuery = useBooksInfinite(
+    { limit: 30, search: effectiveTerm || undefined, categoryId: tab === "books" ? categoryId : undefined },
+    { enabled: canBrowse && tab === "books" },
   );
-
-  /**
-   * THE match count — the backend's total for the whole filtered set, carried
-   * on every page. Never `items.length` (that's just how much has scrolled in
-   * so far), and it also feeds the drawer's "Show N results" button, so both
-   * numbers can never disagree.
-   */
+  const showPeople = canBrowse && (!isCatalogTab || !pills.length);
+  const peopleQuery = useSearchPeople(kind, effectiveTerm, showPeople);
+  const personPage = showPeople ? peopleQuery.data?.pages[0] : undefined;
+  const resultsInfinite = kind === "books" ? booksQuery : kind === "series" ? seriesInfinite : moviesInfinite;
+  const isSearching = isDebouncing || resultsInfinite.isFetching || (showPeople && peopleQuery.isLoading);
+  const countIsStale = resultsInfinite.isPlaceholderData;
   const totalForTab = resultsInfinite.data?.pages[0]?.total;
-  const countIsStale = tab === "series" ? seriesAreStale : moviesAreStale;
   const countReady = totalForTab !== undefined && !countIsStale && !isDebouncing;
-  /** Only ever rendered behind a `countReady` guard — the 0 is unreachable. */
   const displayTotal = totalForTab ?? 0;
 
-  const booksReady = isAuthenticated && !isAuthLoading && !booksQuery.isLoading && !booksQuery.isError;
-  const bookItems = booksQuery.data?.items ?? [];
-
-  const toMovieItems = useCallback(
-    (items: Movie[] | undefined) =>
-      (items ?? []).map((movie) => movieToBrowseItem(movie, formatDuration(movie.duration))),
-    [],
+  const books = useMemo(() => booksQuery.data?.pages.flatMap((p) => p.items) ?? [], [booksQuery.data]);
+  const movieItems = useMemo(
+    () => moviesInfinite.data?.pages.flatMap((page) =>
+      page.items.map((movie) => movieToBrowseItem(movie, formatDuration(movie.duration)))) ?? [],
+    [moviesInfinite.data],
   );
-  const toSeriesItems = useCallback(
-    (items: SeriesListItem[]) =>
-      items.map((item) => seriesToBrowseItem(item, t.browse.episodeCount(item.episodeCount))),
-    [t],
+  const seriesItems = useMemo(
+    () => seriesInfinite.data?.pages.flatMap((page) =>
+      page.items.map((item) => seriesToBrowseItem(item, t.browse.episodeCount(item.episodeCount)))) ?? [],
+    [seriesInfinite.data, t],
   );
 
-  const movieItems = useMemo(() => toMovieItems(movies), [toMovieItems, movies]);
-  const seriesItems = useMemo(() => toSeriesItems(series), [toSeriesItems, series]);
-
-  // A name can match cast without appearing in a single show title.
-  const actorOnly = showActors && !!effectiveTerm && totalForTab === 0 && !countIsStale &&
-    !resultsInfinite.isError && (actorsQuery.isLoading || !!actorPage?.total);
-  const showCatalogResults = isCatalogTab && !actorOnly && (resultsView || tab === "series");
-
-  // Restore the last scroll position once the page actually has content —
-  // e.g. coming back from a detail page. Best-effort under infinite scroll:
-  // only the first page is present on a fresh mount, so a position deep in
-  // page 4 clamps to the bottom of page 1. Session-scoped on purpose.
-  // "Has content" = the saved filters are read and whatever this view renders
-  // has loaded (a switched-off query reports "not loading", so each view
-  // waits on its own data, not on a grid it does not show).
-  const contentLoading =
-    !hydrated ||
-    (showActors && actorsQuery.isLoading) ||
-    (tab === "books"
-      ? booksQuery.isLoading
-      : showCatalogResults
-        ? resultsInfinite.isLoading
-        : isMoviesTab && topRated.isLoading);
+  // Keep name-only matches visible without a contradictory "no results" message.
+  const peopleOnly = showPeople && !!effectiveTerm && totalForTab === 0 && !countIsStale &&
+    !resultsInfinite.isError && (peopleQuery.isLoading || !!personPage?.total);
+  const contentLoading = !hydrated || resultsInfinite.isLoading || (showPeople && peopleQuery.isLoading) ||
+    (tab === "books" && isAuthLoading);
   const scrollRestored = useRef(false);
   useEffect(() => {
     if (scrollRestored.current || contentLoading) return;
@@ -327,23 +269,14 @@ export function BrowseSurface() {
 
   // ── The scope tabs' counts (results view only; only what is known) ──
   const tabCounts: Partial<Record<BrowseTab, number>> | undefined =
-    resultsView
-      ? {
-          ...(isCatalogTab && countReady && !actorOnly ? { [tab]: displayTotal } : {}),
-          ...(booksReady ? { books: bookItems.length } : {}),
-        }
-      : undefined;
+    resultsView && canBrowse && countReady && !peopleOnly ? { [tab]: displayTotal } : undefined;
 
   const tabLabel = { movies: t.search.movies, series: t.search.series, books: t.search.books, music: t.search.music }[tab];
 
   // ── Heading for the results section ──
   const resultsHeading = effectiveTerm
     ? t.browse.resultsFor(effectiveTerm)
-    : tab === "series"
-      ? t.browse.allSeries
-      : tab === "books"
-        ? t.media.newBooks
-        : t.search.movies;
+    : selection?.label ?? (isMoviesTab ? m.allMovies : kind === "series" ? m.allSeries : m.allBooks);
   const HeadingTag = resultsView ? "h1" : "h2";
 
   const countLine = (label: string | null, pending: boolean) =>
@@ -356,13 +289,14 @@ export function BrowseSurface() {
     ) : null;
 
   const catalogCount = countLine(
-    countReady ? (isNarrowed ? t.filters.matchCount(displayTotal) : t.browse.titleCount(displayTotal)) : null,
+    !countReady ? null : resultsView ? t.filters.matchCount(displayTotal)
+      : kind === "books" ? t.media.bookCount(displayTotal) : t.browse.titleCount(displayTotal),
     !resultsInfinite.isError,
   );
 
   const tools = (
-    <div className="flex flex-wrap items-center gap-2.5 max-desk:w-full max-desk:justify-between">
-      <div className="relative">
+    <div className={cn("flex flex-wrap items-center gap-2.5", resultsView && "max-desk:w-full max-desk:justify-between")}>
+      <div className={cn("relative", !resultsView && "max-desk:hidden")}>
         <label htmlFor={sortId} className="sr-only">
           {t.filters.sortBy}
         </label>
@@ -388,17 +322,18 @@ export function BrowseSurface() {
         type="button"
         aria-haspopup="dialog"
         aria-expanded={filtersOpen}
-        aria-label={activeCount > 0 ? sx.sortAndFilterCount(activeCount) : undefined}
+        aria-label={activeCount > 0 ? sx.sortAndFilterCount(activeCount) : sx.sortAndFilter}
         onClick={() => setFiltersOpen(true)}
         className={cn(
           "mq-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-[12px] border-0 pr-3 pl-3.5 text-sm font-extrabold text-fg",
+          !resultsView && "max-desk:w-10 max-desk:justify-center max-desk:px-0",
           activeCount > 0 ? "bg-crimson/18" : "bg-tonal hover:bg-tonal-hover",
           filtersOpen && "shadow-[inset_0_0_0_1.5px_var(--mq-link)]",
           FOCUS,
         )}
       >
         <FilterIcon size={18} />
-        {sx.sortAndFilter}
+        <span className={cn(!resultsView && "max-desk:hidden")}>{sx.sortAndFilter}</span>
         {activeCount > 0 && (
           <span aria-hidden className="h-5 min-w-5 rounded-full bg-crimson px-1.5 text-center text-[11px] leading-5 font-extrabold nums">
             {activeCount}
@@ -410,7 +345,7 @@ export function BrowseSurface() {
 
   const emptyActions = (onClearSearch: boolean) => (
     <>
-      {(activeCount > 0 || pills.length > 0) && (
+      {isCatalogTab && (activeCount > 0 || pills.length > 0) && (
         <Button variant="play" size="cta" onClick={clearAll}>
           {sx.clearFilters}
         </Button>
@@ -447,192 +382,91 @@ export function BrowseSurface() {
       />
 
       <div id={resultsId} role={allowedTabs.length > 1 ? "tabpanel" : undefined} aria-label={tabLabel}>
-        {/* ── /search, Movies, nothing narrowed: the Search page proper ── */}
-        {isMoviesTab && !resultsView && (
-          <div className="mt-[clamp(36px,3.4vw,52px)] flex flex-col gap-[clamp(40px,3.6vw,56px)]">
-            <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />
-            {trending.isError && topRated.isError ? (
-              <ErrorState
-                className="px-gutter"
-                title={sx.suggestErrorTitle}
-                description={sx.suggestErrorBody}
-                onRetry={() => {
-                  void trending.refetch();
-                  void topRated.refetch();
-                }}
-              />
-            ) : (
-              <TrendingSearches movies={trending.data} isLoading={trending.isLoading} />
-            )}
-            <BrowseCategoriesEntry />
-
-            <PosterRail
-              title={sx.popularTitle}
-              subtitle={sx.popularSub}
-              items={toMovieItems(topRated.data)}
-              isLoading={topRated.isLoading}
-              viewAllHref="/media/movies?tab=movies&sort=rating"
-            />
-          </div>
-        )}
-
-        {showActors && (!resultsView || actorPage?.total || actorsQuery.isError) ? (
-          <div className="mt-[clamp(28px,2.8vw,40px)] flex flex-col gap-7">
+        {kind === "books" && !isAuthenticated && !isAuthLoading ? (
+          <SignInEmptyState
+            title={t.browse.booksSignInTitle}
+            description={t.browse.booksSignInBody}
+            returnTo={signInReturnTo}
+          />
+        ) : tab !== "music" && (
+          <div className="mt-[clamp(28px,2.8vw,40px)] flex flex-col gap-7 max-desk:mt-6">
             {!resultsView && <RecentSearches terms={recent.terms} onReplay={replayRecent} onClear={recent.clear} />}
-            {actorPage?.items.length ? (
+            {showPeople && (personPage?.items.length || peopleQuery.isLoading ? (
               <Row
-                key={effectiveTerm}
-                title={sx.actors}
-                subtitle={actorOnly ? t.movieDetail.castCount(actorPage.total) : undefined}
-                seeAllHref={!effectiveTerm ? SERIES_ACTORS_HREF : undefined}
+                key={`${kind}:${effectiveTerm}`}
+                title={kind === "books" ? m.authors : sx.actors}
+                subtitle={peopleOnly && personPage
+                  ? kind === "books" ? sx.authorCount(personPage.total) : t.movieDetail.castCount(personPage.total)
+                  : undefined}
+                seeAllHref={!effectiveTerm ? peopleHref(kind) : undefined}
                 seeAllTone="text"
                 railClassName={cn(
                   "desk:mx-gutter desk:scroll-pl-0 desk:px-0 desk:[&>span:last-child]:hidden",
-                  actorPage.items.length === actorPage.limit && "desk:justify-between",
+                  personPage?.items.length === personPage?.limit && "desk:justify-between",
                 )}
               >
-                {actorPage.items.map((actor) => (
-                  <PersonDisc key={actor.id} name={actor.name} imageUrl={actor.imageUrl} size={84} className="desk:w-[84px]"
-                    href={seriesActorHref(actor.id, { term: effectiveTerm })} />
+                {personPage ? personPage.items.map((person) => (
+                  <PersonDisc key={person.id} name={person.name} imageUrl={person.imageUrl} size={84}
+                    className="min-h-[130px] desk:w-[84px]" href={personHref(kind, person.id, { term: effectiveTerm })} />
+                )) : Array.from({ length: 12 }, (_, i) => (
+                  <div key={i} aria-hidden className="flex min-h-[130px] w-[104px] shrink-0 flex-col items-center gap-2.5 desk:w-[84px]">
+                    <span className="mq-skeleton size-[84px] rounded-full" />
+                    <span className="mq-skeleton h-4 w-16 rounded" />
+                  </div>
                 ))}
               </Row>
-            ) : actorsQuery.isError ? (
-              <ErrorState className="px-gutter" title={sx.suggestErrorTitle} onRetry={() => void actorsQuery.refetch()} />
-            ) : null}
+            ) : peopleQuery.isError ? (
+              <ErrorState className="px-gutter" title={sx.suggestErrorTitle} onRetry={() => void peopleQuery.refetch()} />
+            ) : null)}
+            {!resultsView && canBrowse && <BrowseCategoriesEntry kind={kind} onOpen={() => setCategoryOpen(true)} />}
+
+            {!peopleOnly && (
+              <section aria-labelledby={headingId} className="px-gutter">
+                <div className={cn("flex items-center justify-between gap-x-3 gap-y-4 desk:flex-wrap", resultsView && "flex-wrap")}>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
+                    <HeadingTag
+                      id={headingId}
+                      className={cn("min-w-0 break-words text-fg", resultsView ? "text-title" : "text-section-title")}
+                    >
+                      {resultsHeading}
+                    </HeadingTag>
+                    {canBrowse && catalogCount}
+                  </div>
+                  {resultsView ? isCatalogTab && tools : (
+                    <div className="flex shrink-0 items-center gap-2 desk:gap-5">
+                      {isCatalogTab && tools}
+                      {selection ? (
+                        <button type="button" className={cn("mq-link cursor-pointer text-sm font-bold", FOCUS)}
+                          onClick={() => setCategories((prev) => ({ ...prev, [kind]: undefined }))}>
+                          {sx.resetCategory}
+                        </button>
+                      ) : (
+                        <SeeAllAction href={kind === "books" ? MEDIA_CHIP_HREF.books : genreViewHref(kind, {})} tone="text" />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {isCatalogTab && <ActiveFilterPills pills={pills} onClearAll={clearAll} className="mt-[18px]" />}
+                <div className="mt-6">
+                  <CatalogResults
+                    kind={kind}
+                    items={isMoviesTab ? movieItems : seriesItems}
+                    books={books}
+                    query={resultsInfinite}
+                    isLoading={!canBrowse || resultsInfinite.isLoading || (countIsStale && !effectiveTerm)}
+                    isStale={countIsStale}
+                    emptyTitle={kind === "books" ? t.media.noBooksTitle : isMoviesTab ? t.browse.noMoviesTitle : t.browse.noSeriesTitle}
+                    emptyBody={kind === "books" ? m.noBooksBody : isMoviesTab ? t.browse.noMoviesBody : t.browse.noSeriesBody}
+                    emptyActions={emptyActions(Boolean(effectiveTerm))}
+                    loadingMoreLabel={kind === "books" ? sx.loadingMoreBooks : isMoviesTab ? sx.loadingMoreMovies : sx.loadingMoreSeries}
+                    searchingLabel={sx.searching}
+                    errorBody={t.browse.loadFailed}
+                  />
+                </div>
+              </section>
+            )}
           </div>
-        ) : null}
-
-        {/* ── Movies / Series results ── */}
-        {showCatalogResults && (
-          <section
-            aria-labelledby={headingId}
-            className={cn(
-              "px-gutter",
-              resultsView ? "pt-[clamp(28px,2.8vw,40px)]" : "pt-[clamp(40px,3.6vw,56px)]",
-            )}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
-                <HeadingTag
-                  id={headingId}
-                  className={cn("min-w-0 break-words text-fg", resultsView ? "text-title" : "text-section-title")}
-                >
-                  {resultsHeading}
-                </HeadingTag>
-                {catalogCount}
-              </div>
-              {!(resultsInfinite.isError && (tab === "series" ? seriesItems : movieItems).length === 0) && tools}
-            </div>
-
-            <ActiveFilterPills pills={pills} onClearAll={clearAll} className="mt-[18px]" />
-
-            <div className="mt-6">
-              {isMoviesTab ? (
-                <CatalogResults
-                  kind="movies"
-                  items={movieItems}
-                  query={moviesInfinite}
-                  isStale={moviesAreStale}
-
-                  emptyTitle={t.browse.noMoviesTitle}
-                  emptyBody={t.browse.noMoviesBody}
-                  emptyActions={emptyActions(Boolean(effectiveTerm))}
-                  loadingMoreLabel={sx.loadingMoreMovies}
-                  searchingLabel={sx.searching}
-                  errorBody={t.browse.loadFailed}
-                />
-              ) : (
-                <CatalogResults
-                  kind="series"
-                  items={seriesItems}
-                  query={seriesInfinite}
-                  isStale={seriesAreStale}
-
-                  emptyTitle={t.browse.noSeriesTitle}
-                  emptyBody={t.browse.noSeriesBody}
-                  emptyActions={emptyActions(Boolean(effectiveTerm))}
-                  loadingMoreLabel={sx.loadingMoreSeries}
-                  searchingLabel={sx.searching}
-                  errorBody={t.browse.loadFailed}
-                />
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* ── Books ── */}
-        {tab === "books" && (
-          <section
-            aria-labelledby={headingId}
-            className={cn("px-gutter", resultsView ? "pt-[clamp(28px,2.8vw,40px)]" : "pt-[clamp(36px,3.4vw,52px)]")}
-          >
-            {resultsView ? (
-              <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-                <h1 id={headingId} className="min-w-0 break-words text-title text-fg">
-                  {resultsHeading}
-                </h1>
-                {countLine(booksReady ? t.media.bookCount(bookItems.length) : null, isAuthenticated && booksQuery.isLoading)}
-              </div>
-            ) : (
-              <IdleHeader
-                id={headingId}
-                title={t.media.newBooks}
-                subtitle={booksReady ? t.media.bookCount(bookItems.length) : undefined}
-                action={
-                  <SeeAllAction href={MEDIA_CHIP_HREF.books} tone="link" />
-                }
-              />
-            )}
-
-            <div className="mt-[22px]">
-              {!isAuthenticated && !isAuthLoading ? (
-                <SignInEmptyState
-                  title={t.browse.booksSignInTitle}
-                  description={t.browse.booksSignInBody}
-                  returnTo={signInReturnTo}
-                />
-              ) : isAuthLoading || booksQuery.isLoading ? (
-                <CardGrid kind="books" aria-busy="true">
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <BookCardSkeleton key={i} />
-                  ))}
-                </CardGrid>
-              ) : booksQuery.isError ? (
-                <ErrorState description={s.errorBody} onRetry={() => void booksQuery.refetch()} />
-              ) : bookItems.length === 0 ? (
-                <EmptyState
-                  icon={effectiveTerm ? SearchIcon : BookmarkIcon}
-                  title={effectiveTerm ? t.media.noBooksTitle : t.media.emptyLibraryTitle}
-                  description={effectiveTerm ? t.search.booksNoResults : t.media.emptyLibraryBody}
-                  action={
-                    effectiveTerm ? (
-                      <button
-                        type="button"
-                        onClick={clearSearch}
-                        className={cn("mq-link cursor-pointer rounded-[6px] border-0 bg-transparent text-[15px] leading-5", FOCUS)}
-                      >
-                        {t.browse.clearSearch}
-                      </button>
-                    ) : undefined
-                  }
-                />
-              ) : (
-                <CardGrid kind="books">
-                  {bookItems.map((book, index) => (
-                    <BookCard
-                      key={book.id}
-                      title={book.title}
-                      author={book.author}
-                      href={`/books/${book.id}`}
-                      coverUrl={book.coverUrl}
-                      meta={book.categories[0]?.name ? `${book.author} · ${book.categories[0].name}` : book.author}
-                      priority={index < 7}
-                    />
-                  ))}
-                </CardGrid>
-              )}
-            </div>
-          </section>
         )}
 
         {/* ── Music ── */}
@@ -652,6 +486,20 @@ export function BrowseSurface() {
           </div>
         )}
       </div>
+
+      {categoryOpen && canBrowse && (
+        <CategoriesOverlay
+          open
+          initialKind={kind}
+          current={pick}
+          onClose={() => setCategoryOpen(false)}
+          onPick={(section, next, label, event) => {
+            event.preventDefault();
+            setCategories((prev) => ({ ...prev, [section]: next === "all" ? undefined : { pick: next, label } }));
+            setCategoryOpen(false);
+          }}
+        />
+      )}
 
       {isCatalogTab && filtersMounted && (
         <FilterSheet
@@ -697,11 +545,12 @@ function MusicNoteIcon({ size = 28, className }: { size?: number; className?: st
 }
 
 interface InfiniteLike {
-  isLoading: boolean;
+  isFetching: boolean;
+  isFetchNextPageError: boolean;
   isError: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
-  fetchNextPage: () => unknown;
+  fetchNextPage: (options?: { cancelRefetch?: boolean }) => unknown;
   refetch: () => unknown;
 }
 
@@ -714,9 +563,10 @@ interface InfiniteLike {
 function CatalogResults({
   kind,
   items,
+  books,
   query,
+  isLoading,
   isStale,
-
   emptyTitle,
   emptyBody,
   emptyActions,
@@ -724,11 +574,12 @@ function CatalogResults({
   searchingLabel,
   errorBody,
 }: {
-  kind: "movies" | "series";
+  kind: CategoryKind;
   items: BrowseItem[];
+  books: Book[];
   query: InfiniteLike;
+  isLoading: boolean;
   isStale: boolean;
-
   emptyTitle: string;
   emptyBody: string;
   emptyActions: ReactNode;
@@ -738,12 +589,14 @@ function CatalogResults({
 }) {
   // fetchNextPage is stable across renders; the query object itself is not.
   const fetchNextPage = query.fetchNextPage;
-  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  const loadMore = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
+  const empty = kind === "books" ? !books.length : !items.length;
+  const footer = query.isFetchingNextPage ? <GridLoadingMore kind="poster" count={7} label={loadingMoreLabel} /> : null;
 
-  if (query.isError && items.length === 0) {
+  if (!isLoading && query.isError && empty) {
     return <ErrorState description={errorBody} onRetry={() => void query.refetch()} />;
   }
-  if (!query.isLoading && items.length === 0) {
+  if (!isLoading && !isStale && empty) {
     return (
       <EmptyState
         icon={SearchIcon}
@@ -757,24 +610,30 @@ function CatalogResults({
   }
   return (
     <>
-      <PosterGrid
-        key={kind}
-        items={items}
-        isLoading={query.isLoading}
-        isStale={isStale}
-
-        footer={
-          query.isFetchingNextPage ? <GridLoadingMore kind="poster" count={7} label={loadingMoreLabel} /> : null
-        }
-      />
-      {query.isLoading && (
-        <p role="status" className="sr-only">
-          {searchingLabel}
-        </p>
+      {kind === "books" && !isLoading ? (
+        <CardGrid kind="posters" aria-busy={isStale} className={cn("transition-opacity duration-200", isStale && "opacity-40")}>
+          {books.map((book, index) => (
+            <BookCard
+              key={book.id}
+              poster
+              title={book.title}
+              author={book.author}
+              href={`/books/${book.id}`}
+              coverUrl={book.coverUrl}
+              meta={book.categories[0]?.name ? `${book.author} · ${book.categories[0].name}` : book.author}
+              priority={index < 7}
+            />
+          ))}
+          {footer}
+        </CardGrid>
+      ) : (
+        <PosterGrid key={kind} items={items} isLoading={isLoading} isStale={!isLoading && isStale} footer={footer} />
       )}
+      {isLoading && <p role="status" className="sr-only">{searchingLabel}</p>}
+      {query.isFetchNextPageError && <ErrorState description={errorBody} onRetry={loadMore} />}
       <InfiniteSentinel
-        hasNextPage={query.hasNextPage}
-        isFetchingNextPage={query.isFetchingNextPage}
+        hasNextPage={query.hasNextPage && !isLoading && !isStale && !query.isFetchNextPageError}
+        isFetchingNextPage={query.isFetching}
         onLoadMore={loadMore}
       />
     </>

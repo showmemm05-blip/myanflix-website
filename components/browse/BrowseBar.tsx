@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { GridComfortableIcon, GridCompactIcon } from "@/components/system/icons";
 import { SEARCH_MIN_LENGTH } from "@/hooks/use-search-term";
+import { useAuth } from "@/lib/context/auth-context";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { searchText } from "@/lib/i18n/sections/search";
@@ -22,7 +23,7 @@ export const BROWSE_TABS: BrowseTab[] = ["movies", "series", "books"];
 /** The round, focus-ringed look every small control on this page shares. */
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 
-/** Scoped media search keeps the movie suggestion panel and keyboard controls. */
+/** Scoped media search shares the suggestion panel and keyboard controls. */
 export function BrowseBar({
   tab,
   onTabChange,
@@ -77,6 +78,7 @@ export function BrowseBar({
   onSeeAllResults?: () => void;
 }) {
   const { t } = useLanguage();
+  const { isAuthenticated } = useAuth();
   const sx = useSection(searchText);
   const s = useSection(shellText);
   const hintId = useId();
@@ -85,9 +87,9 @@ export function BrowseBar({
   // to search yet, but the field stays (the board keeps it; typing there is
   // harmless — the term carries over to the other tabs).
   const placeholder =
-    tab === "series" ? t.browse.searchSeries : tab === "books" ? sx.searchBooks : t.browse.searchMovies;
+    tab === "series" ? t.browse.searchSeries : tab === "books" ? sx.searchBooks : `${sx.searchMovies}…`;
 
-  // The suggestion panel under the field (movies only). The bar says WHEN it
+  // The suggestion panel under the field. The bar says WHEN it
   // may show — on focus and on typing — and forwards the input's keys to it;
   // the panel itself owns the results and the highlighted row.
   const queryClient = useQueryClient();
@@ -97,7 +99,7 @@ export function BrowseBar({
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const suggestRef = useRef<SearchSuggestionsHandle>(null);
   const listboxId = useId();
-  const suggestable = tab === "movies";
+  const suggestable = tab === "movies" || tab === "series" || (tab === "books" && isAuthenticated);
   const suggestExpanded = suggestable && suggestOpen && search.trim().length >= SEARCH_MIN_LENGTH;
 
   const commit = () => onCommitSearch?.(search);
@@ -126,7 +128,7 @@ export function BrowseBar({
             const alreadyShown =
               Boolean(settledTerm) &&
               current === settledTerm &&
-              queryClient.getQueryData(suggestKey(current)) === undefined;
+              queryClient.getQueryData(suggestKey(tab, current)) === undefined;
             if (!alreadyShown) setSuggestOpen(true);
           }}
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
@@ -155,6 +157,7 @@ export function BrowseBar({
         >
           {suggestable && (
             <SearchSuggestions
+              key={tab}
               ref={suggestRef}
               term={search}
               tab={tab}

@@ -4,6 +4,29 @@ import { SEARCH_STALE_TIME_MS } from "@/hooks/use-search-term";
 import type { PaginatedResponse } from "@/types/api";
 import type { Book, BookQuery } from "@/types/book";
 
+/** Search and the full author list share the same first page. Both endpoints require sign-in. */
+export function useBookAuthors(term: string, { enabled }: { enabled: boolean }) {
+  const search = term.trim() || undefined;
+  return useInfiniteQuery({
+    queryKey: ["book-authors", "infinite", search],
+    queryFn: ({ pageParam, signal }) => bookService.searchAuthors({ search, page: pageParam, limit: 12 }, { signal }),
+    initialPageParam: 1,
+    getNextPageParam: ({ items, page, limit, total }) =>
+      items.length > 0 && page * limit < total ? page + 1 : undefined,
+    enabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+  });
+}
+
+export function useBookAuthor(id: string, { enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: ["book-author", id],
+    queryFn: ({ signal }) => bookService.getAuthor(id, { signal }),
+    enabled,
+    staleTime: SEARCH_STALE_TIME_MS,
+  });
+}
+
 /**
  * The one place this key is spelled. Both readers write the PATCH response
  * straight back into it (staleTime is Infinity on purpose, so nothing else

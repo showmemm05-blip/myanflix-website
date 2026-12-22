@@ -34,6 +34,8 @@ export interface BookCardProps {
   /** Defaults to "{title} by {author}". */
   a11yLabel?: string;
   layout?: "rail" | "grid";
+  /** Search places covers in the same 2:3 grid as movie and series posters. */
+  poster?: boolean;
   priority?: boolean;
   sizes?: string;
   className?: string;
@@ -50,6 +52,7 @@ function BookCardImpl({
   progress,
   a11yLabel,
   layout = "grid",
+  poster = false,
   priority = false,
   sizes = "(max-width: 719px) 33vw, 160px",
   className,
@@ -65,7 +68,7 @@ function BookCardImpl({
         className,
       )}
     >
-      <span className="relative block aspect-[5/7] overflow-hidden rounded-[3px_10px_10px_3px] bg-raised">
+      <span className={cn("relative block overflow-hidden rounded-[3px_10px_10px_3px] bg-raised", poster ? "aspect-[2/3]" : "aspect-[5/7]")}>
         <Artwork src={coverUrl} seed={title} variant="book" sizes={sizes} priority={priority}>
           <span
             aria-hidden

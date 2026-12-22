@@ -12,7 +12,7 @@ import { SubscribeDialog } from "@/components/dialogs/SubscribeDialog";
 import { ShareDialog } from "@/components/modals/ShareDialog";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { seriesToBrowseItem } from "@/components/browse/browse-item";
-import { seriesActorHref } from "@/components/browse/series-actor-links";
+import { personHref } from "@/components/browse/people-links";
 import { featuredTitleClass, heroMetaClass, heroSynopsisClass, phoneHeroTitleClass } from "@/components/media/hero-styles";
 import {
   Artwork,
@@ -186,7 +186,7 @@ export default function SeriesDetailPage({ params }: { params: Promise<{ id: str
     name: actor.name,
     role: s.actor,
     imageUrl: actor.imageUrl,
-    href: seriesActorHref(actor.id, { seriesId: id }),
+    href: personHref("series", actor.id, { seriesId: id }),
   }));
 
   const moreSeries = (sameGenre?.items ?? [])

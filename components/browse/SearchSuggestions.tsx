@@ -18,14 +18,15 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "framer-motion";
 
 import { Artwork } from "@/components/system/Artwork";
-import { CrownIcon, SearchIcon, StarIcon, ChevronRightIcon } from "@/components/system/icons";
+import { CrownIcon, StarIcon, ChevronRightIcon } from "@/components/system/icons";
 import { SEARCH_MIN_LENGTH, SEARCH_STALE_TIME_MS } from "@/hooks/use-search-term";
 import { useLanguage } from "@/lib/context/language-context";
 import { useSection } from "@/lib/i18n/sections/define";
 import { searchText } from "@/lib/i18n/sections/search";
 import { cn } from "@/lib/utils";
 import { movieService } from "@/services/api/movieService";
-import type { Movie } from "@/types/movie";
+import { bookService } from "@/services/api/bookService";
+import { seriesService } from "@/services/api/seriesService";
 import type { BrowseTab } from "./BrowseBar";
 
 /** How many rows the panel shows — the footer says how many more the grid has. */
@@ -40,7 +41,33 @@ const SUGGEST_LIMIT = 8;
 const SUGGEST_DEBOUNCE_MS = 250;
 
 /** The suggestion query's cache key — BrowseBar checks it before reopening the panel. */
-export const suggestKey = (term: string) => ["search-suggest", term] as const;
+export const suggestKey = (tab: BrowseTab, term: string) => ["search-suggest", tab, term] as const;
+
+async function fetchSuggestions(tab: BrowseTab, search: string, signal: AbortSignal) {
+  const query = { search, limit: SUGGEST_LIMIT };
+  if (tab === "books") {
+    const { items, total } = await bookService.getBooks(query, { signal });
+    return {
+      total,
+      items: items.map(({ id, title, coverUrl, author }) => ({
+        id, title, href: `/books/${id}`, posterUrl: coverUrl, subtitle: author, rating: 0, premium: false,
+      })),
+    };
+  }
+
+  const { items, total } = tab === "series"
+    ? await seriesService.getSeries({ ...query, sort: "relevance", searchContext: "preview" }, { signal })
+    : await movieService.getMovies({ ...query, sort: "relevance" }, { signal });
+  return {
+    total,
+    items: items.map(({ id, title, posterUrl, releaseYear, genre, rating, accessType }) => ({
+      id, title, href: tab === "series" ? `/series/${id}` : `/movie/${id}`, posterUrl,
+      subtitle: [releaseYear || "", genre].filter(Boolean).join(" · "), rating, premium: accessType === "SUBSCRIPTION",
+    })),
+  };
+}
+
+type Suggestion = Awaited<ReturnType<typeof fetchSuggestions>>["items"][number];
 
 /** Keys the browse bar's input forwards; `true` means the panel consumed the key. */
 export interface SearchSuggestionsHandle {
@@ -57,8 +84,6 @@ export interface SearchSuggestionsHandle {
  * own small, relevance-sorted page on a short debounce and leaves the grid's
  * settled term, its 400ms debounce and its infinite query exactly alone.
  *
- * Movies only: the request was the Movies page, and each result links to
- * `/movie/[id]`. The series and books tabs keep the plain field.
  *
  * The bar owns the input (and so the keyboard); this component owns the
  * results and the highlighted row. They meet in two places: an imperative
@@ -104,7 +129,7 @@ export function SearchSuggestions({
 
   const trimmed = term.trim();
   const longEnough = trimmed.length >= SEARCH_MIN_LENGTH;
-  const visible = open && tab === "movies" && longEnough;
+  const visible = open && tab !== "music" && longEnough;
 
   // The debounced term. Shortening below the minimum resets it in the same
   // render (nothing can be sent for it). Note keepPreviousData still keeps
@@ -119,12 +144,8 @@ export function SearchSuggestions({
   }, [trimmed, longEnough, debounced]);
 
   const query = useQuery({
-    queryKey: suggestKey(debounced),
-    queryFn: ({ signal }) =>
-      movieService.getMovies(
-        { search: debounced, limit: SUGGEST_LIMIT, sort: "relevance" },
-        { signal },
-      ),
+    queryKey: suggestKey(tab, debounced),
+    queryFn: ({ signal }) => fetchSuggestions(tab, debounced, signal),
     enabled: visible && debounced.length >= SEARCH_MIN_LENGTH,
     // Holds the previous term's rows while the next term loads, so the list
     // morphs instead of flashing to skeletons on every keystroke.
@@ -132,8 +153,15 @@ export function SearchSuggestions({
     staleTime: SEARCH_STALE_TIME_MS,
   });
 
-  const items: Movie[] = useMemo(() => query.data?.items ?? [], [query.data]);
+  const items: Suggestion[] = useMemo(() => query.data?.items ?? [], [query.data]);
   const total = query.data?.total ?? 0;
+
+  // A person can match without a single matching title. Leave empty feedback
+  // to the full search, which knows about both titles and people.
+  const noTitles = query.isSuccess && !query.isPlaceholderData && !items.length;
+  useEffect(() => {
+    if (visible && noTitles && trimmed === debounced) onClose();
+  }, [visible, noTitles, trimmed, debounced, onClose]);
 
   // ─ Highlighted row ─
   // Remembered together with the term it was chosen for: a new result set
@@ -157,7 +185,7 @@ export function SearchSuggestions({
   const activeId = visible && active >= 0 && active < items.length ? `${optionIdPrefix}${active}` : null;
   useEffect(() => {
     onActiveChange?.(activeId);
-    // Cleanup: if the panel unmounts (tab switched away from Movies) while a
+    // Cleanup: if the panel unmounts (tab changed) while a
     // row is highlighted, the input must not keep pointing at a dead id.
     return () => onActiveChange?.(null);
   }, [activeId, onActiveChange]);
@@ -186,14 +214,14 @@ export function SearchSuggestions({
             setActive((i) => (i <= 0 ? items.length - 1 : i - 1));
             return true;
           case "Enter": {
-            const movie = items[active];
+            const item = items[active];
             // Nothing highlighted: the grid already shows the full results,
             // so Enter just gets the panel out of the way.
             onClose();
-            if (!movie) return false;
+            if (!item) return false;
             e.preventDefault();
             onPick?.();
-            router.push(`/movie/${movie.id}`);
+            router.push(item.href);
             return true;
           }
           case "Escape":
@@ -232,7 +260,7 @@ export function SearchSuggestions({
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence>
-        {visible && (
+        {visible && !noTitles && (
           <m.div
             key="panel"
             initial={{ opacity: 0, y: -6 }}
@@ -243,7 +271,7 @@ export function SearchSuggestions({
           >
             <div className="flex items-center justify-between gap-3 px-2.5 pt-1.5 pb-2">
               <span id={`${listboxId}-label`} className="text-kicker">
-                {t.search.suggestionsLabel}
+                {tab === "movies" ? t.search.suggestionsLabel : tab === "series" ? sx.seriesSuggestions : sx.bookSuggestions}
               </span>
               <span className="text-xs leading-4 text-fg-faint max-desk:hidden">{sx.suggestKeysHint}</span>
             </div>
@@ -267,11 +295,6 @@ export function SearchSuggestions({
                     {t.common.retry}
                   </button>
                 </div>
-              ) : items.length === 0 ? (
-                <div role="status" className="flex items-center gap-3 px-2.5 pt-3.5 pb-3">
-                  <SearchIcon size={20} className="shrink-0 text-fg-faint" />
-                  <p className="text-[15px] leading-[22px] text-fg-muted">{t.search.suggestNoResults(debounced)}</p>
-                </div>
               ) : (
                 <ul
                   ref={listRef}
@@ -280,19 +303,18 @@ export function SearchSuggestions({
                   aria-labelledby={`${listboxId}-label`}
                   className="grid grid-cols-2 gap-x-2 gap-y-0.5 max-desk:grid-cols-1"
                 >
-                  {items.map((movie, index) => (
-                    <li key={movie.id} role="presentation" className="min-w-0">
+                  {items.map((item, index) => (
+                    <li key={item.id} role="presentation" className="min-w-0">
                       <SuggestionRow
                         id={`${optionIdPrefix}${index}`}
-                        movie={movie}
+                        item={item}
                         term={debounced}
                         active={index === active}
                         a11yLabel={sx.titleA11y({
-                          title: movie.title,
-                          year: movie.releaseYear > 0 ? movie.releaseYear : undefined,
-                          genre: movie.genre,
-                          rating: movie.rating > 0 ? movie.rating.toFixed(1) : undefined,
-                          premium: movie.accessType === "SUBSCRIPTION",
+                          title: item.title,
+                          genre: item.subtitle,
+                          rating: item.rating > 0 ? item.rating.toFixed(1) : undefined,
+                          premium: item.premium,
                         })}
                         onHover={() => setActive(index)}
                         onSelect={() => {
@@ -339,7 +361,7 @@ export function SearchSuggestions({
 
 function SuggestionRow({
   id,
-  movie,
+  item,
   term,
   active,
   a11yLabel,
@@ -347,22 +369,19 @@ function SuggestionRow({
   onSelect,
 }: {
   id: string;
-  movie: Movie;
+  item: Suggestion;
   term: string;
   active: boolean;
   a11yLabel: string;
   onHover: () => void;
   onSelect: () => void;
 }) {
-  const meta: string[] = [];
-  if (movie.releaseYear > 0) meta.push(String(movie.releaseYear));
-  if (movie.genre) meta.push(movie.genre);
-  const premium = movie.accessType === "SUBSCRIPTION";
+  const { subtitle, premium } = item;
 
   return (
     <Link
       id={id}
-      href={`/movie/${movie.id}`}
+      href={item.href}
       role="option"
       aria-selected={active}
       aria-label={a11yLabel}
@@ -375,22 +394,22 @@ function SuggestionRow({
       )}
     >
       <span aria-hidden className="relative h-[60px] w-10 shrink-0 overflow-hidden rounded-[6px] bg-raised">
-        <Artwork src={movie.posterUrl} seed={movie.title} variant="poster" sizes="40px" zoomOnHover={false} />
+        <Artwork src={item.posterUrl} seed={item.title} variant="poster" sizes="40px" zoomOnHover={false} />
       </span>
 
       <span aria-hidden className="min-w-0 flex-1">
         <span className="block truncate text-[15px] leading-5 font-medium text-fg-muted">
-          <Highlight text={movie.title} term={term} />
+          <Highlight text={item.title} term={term} />
         </span>
         <span className="flex items-center gap-[5px] truncate text-[13px] leading-[18px] text-fg-faint nums">
-          {movie.rating > 0 && (
+          {item.rating > 0 && (
             <>
               <StarIcon size={12} className="shrink-0 text-gold" />
-              <span className="font-bold text-fg">{movie.rating.toFixed(1)}</span>
-              {meta.length > 0 && <span> · </span>}
+              <span className="font-bold text-fg">{item.rating.toFixed(1)}</span>
+              {subtitle.length > 0 && <span> · </span>}
             </>
           )}
-          {meta.join(" · ")}
+          {subtitle}
         </span>
       </span>
 

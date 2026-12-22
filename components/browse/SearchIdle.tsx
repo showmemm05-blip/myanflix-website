@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LayoutGrid, TrendingUp } from "lucide-react";
 
+import type { CategoryKind } from "@/components/media/media-data";
 import { Artwork } from "@/components/system/Artwork";
 import { ChevronRightIcon, CrownIcon, HistoryIcon } from "@/components/system/icons";
 import { formatDuration } from "@/lib/format";
@@ -202,20 +203,30 @@ function TrendingSkeleton({ label }: { label: string }) {
   );
 }
 
-export function BrowseCategoriesEntry() {
+export function BrowseCategoriesEntry({ kind = "movies", onOpen }: {
+  kind?: CategoryKind;
+  onOpen?: () => void;
+}) {
   const sx = useSection(searchText);
+  const subtitle = kind === "series" ? sx.browseSeriesCategoriesBody
+    : kind === "books" ? sx.browseBookCategoriesBody : sx.browseCategoriesBody;
+  const style = cn("flex w-full min-h-16 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-3.5 py-2.5 text-left text-fg hover:bg-raised hover:text-fg", FOCUS);
+  const content = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-crimson/16 text-link">
+        <LayoutGrid size={20} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-extrabold">{sx.browseCategories}</span>
+        <span className="block text-xs text-fg-muted">{subtitle}</span>
+      </span>
+      <ChevronRightIcon size={19} className="shrink-0 text-fg-muted" aria-hidden />
+    </>
+  );
   return (
     <div className="px-gutter">
-      <Link href="/media/categories" className={cn("flex min-h-16 items-center gap-3 rounded-2xl bg-surface px-3.5 py-2.5 text-fg hover:bg-raised hover:text-fg", FOCUS)}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-crimson/16 text-link">
-          <LayoutGrid size={20} aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-extrabold">{sx.browseCategories}</span>
-          <span className="block text-xs text-fg-muted">{sx.browseCategoriesBody}</span>
-        </span>
-        <ChevronRightIcon size={19} className="shrink-0 text-fg-muted" aria-hidden />
-      </Link>
+      {onOpen ? <button type="button" className={style} aria-haspopup="dialog" onClick={onOpen}>{content}</button>
+        : <Link href="/media/categories" className={style}>{content}</Link>}
     </div>
   );
 }

@@ -47,24 +47,26 @@ function AllMediaSearch({ initial }: { initial: string }) {
   const movies = useMoviesInfinite({ search: term, limit: 6 }, { enabled: Boolean(term) });
   const shows = useSeriesInfinite({ search: term, searchContext: "combined", limit: 6 }, { enabled: Boolean(term) });
   const books = useBooksInfinite({ search: term, limit: 6 }, { enabled: Boolean(term) && isAuthenticated });
-  const trending = useMoviesInfinite({ sort: "mostViewed", limit: 10 }, { enabled: !term });
+  const trending = useMoviesInfinite({ sort: "mostViewed", limit: 5 }, { enabled: !term });
+  const popular = useMoviesInfinite({ sort: "rating", limit: 3 }, { enabled: !term });
   const actors = useQuery({
-    queryKey: ["actors", "discover", term],
-    queryFn: ({ signal }) => actorService.searchActors({ search: term || undefined, limit: 20 }, { signal }),
+    queryKey: ["actors", "discover", "movies", term],
+    queryFn: ({ signal }) => actorService.searchActors({ credits: "movies", search: term, limit: 20 }, { signal }),
+    enabled: Boolean(term),
     staleTime: 60_000,
   });
   const movieResults = movies.data?.pages[0]?.items ?? [];
   const seriesResults = shows.data?.pages[0]?.items ?? [];
   const bookResults = books.data?.pages[0]?.items ?? [];
   const people = (actors.data?.items ?? []).filter((actor) => actor.movieCount > 0);
-  const empty = term && !search.isDebouncing && movies.isSuccess && shows.isSuccess &&
+  const empty = term && !search.isDebouncing && movies.isSuccess && shows.isSuccess && actors.isSuccess &&
     (!isAuthenticated || books.isSuccess) && !(movieResults.length || seriesResults.length || bookResults.length || people.length);
   const groups = [
     { key: "movies", label: t.search.movies },
     { key: "series", label: t.search.series },
     { key: "books", label: t.search.books },
   ] as const;
-  const hasErrors = Boolean(term) && (movies.isError || shows.isError || (isAuthenticated && books.isError));
+  const hasErrors = Boolean(term) && (movies.isError || shows.isError || actors.isError || (isAuthenticated && books.isError));
 
   return (
     <div className="mq-rise px-gutter pb-9">
@@ -91,6 +93,11 @@ function AllMediaSearch({ initial }: { initial: string }) {
           <RecentSearches terms={recent.terms} onReplay={search.setTerm} onClear={recent.clear} />
           <TrendingSearches movies={trending.data?.pages[0]?.items} isLoading={trending.isLoading} />
           <BrowseCategoriesEntry />
+          {!!popular.data?.pages[0]?.items.length && (
+            <Row title={s.popularTitle} subtitle={s.popularSub} seeAllHref="/media/movies?tab=movies&sort=rating">
+              {popular.data.pages[0].items.map((movie) => <MovieCard key={movie.id} movie={movie} layout="rail" />)}
+            </Row>
+          )}
         </>}
         {movieResults.length > 0 && <Row title={t.search.movies} seeAllHref={searchHref("movies", term)}>
           {movieResults.map((movie) => <MovieCard key={movie.id} movie={movie} layout="rail" />)}
@@ -108,6 +115,7 @@ function AllMediaSearch({ initial }: { initial: string }) {
         {empty && <p className="px-gutter text-sm text-fg-muted">{s.noResults}</p>}
         {hasErrors && <div className="px-gutter"><ErrorState title={t.common.somethingWentWrong} onRetry={() => {
           void movies.refetch();
+          void actors.refetch();
           void shows.refetch();
           if (isAuthenticated) void books.refetch();
         }} /></div>}

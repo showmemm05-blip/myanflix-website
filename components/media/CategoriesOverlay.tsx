@@ -110,7 +110,8 @@ export function CategoriesOverlay({
   open: boolean;
   onClose: () => void;
   onNavigate?: () => void;
-  onPick?: (kind: CategoryKind, pick: CategoryPick) => void;
+  /** Search can handle a pick in place. The Media hubs follow the tile link. */
+  onPick?: (kind: CategoryKind, pick: CategoryPick, label: string, event: { preventDefault(): void }) => void;
   initialKind?: CategoryKind;
   current?: CategoryPick | null;
   currentKind?: CategoryKind;
@@ -133,8 +134,8 @@ export function CategoriesOverlay({
             key={initialKind}
             kind={initialKind}
             current={currentKind === initialKind ? current : null}
-            onPick={(pick) => {
-              onPick?.(initialKind, pick as CategoryPick);
+            onPick={(pick, label, event) => {
+              onPick?.(initialKind, pick as CategoryPick, label, event);
               onNavigate?.();
             }}
           />
@@ -144,7 +145,11 @@ export function CategoriesOverlay({
   );
 }
 
-function OverlayBody({ kind, current, onPick }: { kind: CategoryKind; current: CategoryPick | null; onPick: (key: string) => void }) {
+function OverlayBody({ kind, current, onPick }: {
+  kind: CategoryKind;
+  current: CategoryPick | null;
+  onPick: (key: string, label: string, event: { preventDefault(): void }) => void;
+}) {
   const { t } = useLanguage();
   const m = useSection(mediaText);
   const mt = useSection(mediaTypeText);

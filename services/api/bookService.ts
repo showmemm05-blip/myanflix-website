@@ -2,6 +2,7 @@ import { apiClient, API_ORIGIN, type RequestSignalOptions } from "./apiClient";
 import type { PaginatedResponse } from "@/types/api";
 import type {
   Book,
+  BookAuthor,
   BookChapter,
   BookChapterSummary,
   BookContents,
@@ -17,6 +18,14 @@ function absolute(url: string): string {
 }
 
 export const bookService = {
+  searchAuthors(query: { search?: string; page: number; limit: number }, options: RequestSignalOptions = {}) {
+    return apiClient.get<PaginatedResponse<BookAuthor>>("/book-authors", { ...options, params: query });
+  },
+
+  getAuthor(id: string, options: RequestSignalOptions = {}) {
+    return apiClient.get<BookAuthor>(`/book-authors/${encodeURIComponent(id)}`, options);
+  },
+
   /**
    * The library read. Regular users only ever receive PUBLISHED books —
    * that filter lives in the backend service, not in a query param, so

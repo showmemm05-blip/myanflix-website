@@ -344,7 +344,8 @@ export function useCatalogFilters(mode: "media" | "search") {
             setSeriesFilters(sanitizeSeriesFilters(parsed.seriesFilters));
           }
         }
-        if (typeof parsed.search === "string" && !searchParams.get("q")) {
+        // An explicit search tab without a term opens that tab's discovery view.
+        if (typeof parsed.search === "string" && !searchParams.get("q") && !(mode === "search" && searchParams.has("tab"))) {
           setSearch(parsed.search); // setSearch applies the 200-char limit
         }
         if (parsed.density === "compact" || parsed.density === "comfortable") {

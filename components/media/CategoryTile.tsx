@@ -96,7 +96,7 @@ export function CategoryTile({ item, kind, selectedKey, onPick, layout = "tall",
   item: CategoryTileItem;
   kind: CategoryKind;
   selectedKey?: string | null;
-  onPick?: (key: string) => void;
+  onPick?: (key: string, label: string, event: { preventDefault(): void }) => void;
   layout?: "all" | "tall" | "short" | "browse";
   hideEmpty?: boolean;
 }) {
@@ -119,7 +119,7 @@ export function CategoryTile({ item, kind, selectedKey, onPick, layout = "tall",
       <Link
         href={item.href}
         prefetch={false}
-        onClick={() => onPick?.(item.key)}
+        onNavigate={(event) => onPick?.(item.key, item.label, event)}
         aria-current={selected ? "page" : undefined}
         className={cn(
           "relative isolate flex h-full items-center overflow-hidden rounded-2xl px-3.5 py-3 text-white transition-[filter,transform] hover:text-white hover:brightness-110 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",

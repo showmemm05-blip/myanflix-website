@@ -180,7 +180,15 @@ export interface BookReadingProgress {
   updatedAt: string;
 }
 
+export interface BookAuthor {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  bookCount: number;
+}
+
 export interface BookQuery {
+  authorId?: string;
   page?: number;
   limit?: number;
   type?: BookType;

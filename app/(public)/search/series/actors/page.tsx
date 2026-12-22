@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { SeriesActors } from "@/components/browse/SeriesActors";
+import { SearchPeople } from "@/components/browse/SearchPeople";
 
-export default function SeriesActorsPage() {
+export default function SearchPeoplePage() {
   return (
     <Suspense fallback={<div className="min-h-[70vh]" aria-busy="true" />}>
-      <SeriesActors />
+      <SearchPeople kind="series" />
     </Suspense>
   );
 }
