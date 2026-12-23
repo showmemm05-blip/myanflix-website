@@ -1,0 +1,18 @@
+/* Lucky Draw keeps its own warm black and gold (the app's "Classic gold").
+   Set on the root so the dialogs, which render outside the page, match too. */
+:global(:root):has(.page) {
+  --mq-ground: #0c0b09;
+  --mq-surface: #161410;
+  --mq-popover: #161410;
+  --mq-hairline: #2e2a20;
+  --mq-hairline-strong: #3a3427;
+  --mq-gold: #d8b25c;
+  --mq-gold-ink: #1a1405;
+  --mq-fg: #f4f1e9;
+  --mq-fg-muted: #a8a294;
+  --mq-fg-faint: #888172;
+}
+
+.page {
+  padding-block: 20px 36px;
+}
