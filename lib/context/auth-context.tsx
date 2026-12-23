@@ -50,7 +50,8 @@ interface AuthContextValue {
    * failure. Sign-in leaves `purpose` out; forgot password passes
    * "password_reset", the only kind of code resetPassword accepts.
    */
-  requestOtp: (phone: string, purpose?: OtpPurpose) => Promise<void>;
+  /** `stepToken`: required for a sign-in code when the number already has an account. */
+  requestOtp: (phone: string, purpose?: OtpPurpose, stepToken?: string) => Promise<void>;
   /**
    * Step 3: verifies the code, logging into the existing account (proof =
    * the step token) or creating one (proof = the chosen password).
@@ -205,8 +206,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return stepToken;
   };
 
-  const requestOtp = async (phone: string, purpose?: OtpPurpose) => {
-    await authService.requestOtp(phone, purpose);
+  const requestOtp = async (phone: string, purpose?: OtpPurpose, stepToken?: string) => {
+    await authService.requestOtp(phone, purpose, stepToken);
   };
 
   const acceptSession = async ({ accessToken, refreshToken }: AuthTokens) => {

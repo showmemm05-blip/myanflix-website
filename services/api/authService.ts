@@ -94,10 +94,10 @@ export const authService = {
    * nothing was kept, so the user may simply ask again shortly. skipAuth keeps
    * the 401 away from the session-refresh path, so it reaches the form as is.
    */
-  requestOtp(phone: string, purpose?: OtpPurpose) {
+  requestOtp(phone: string, purpose?: OtpPurpose, stepToken?: string) {
     return apiClient.post<{ sent: boolean }>(
       "/auth/otp/request",
-      purpose ? { phone, purpose } : { phone },
+      { phone, ...(purpose && { purpose }), ...(stepToken && { stepToken }) },
       { skipAuth: true },
     );
   },

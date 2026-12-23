@@ -220,15 +220,35 @@ export function PhoneAuthForm({
     }
   };
 
+  /**
+   * The proof of the password step expired (10 minutes) or no longer matches
+   * (the password changed meanwhile): redo the password and come back.
+   */
+  const askForPasswordAgain = () => {
+    stepTokenRef.current = null;
+    loginPasswordForm.reset();
+    setStep("password");
+    showError(t.auth.passwordAgain);
+  };
+
   const sendCode = async (via: OtpChannel = "sms") => {
     setSendingChannel(via);
     try {
-      await requestOtp(phone);
+      // An existing account gets a code only with the password step's proof.
+      await requestOtp(
+        phone,
+        undefined,
+        isNewAccount ? undefined : (stepTokenRef.current ?? undefined),
+      );
       setAnnounce(t.auth.otpRequested(formatMyanmarPhone(phone)));
       setStep("code");
       startCooldown();
       codeForm.reset();
     } catch (err) {
+      if (!isNewAccount && isStepTokenRefusal(err)) {
+        askForPasswordAgain();
+        return;
+      }
       showError(authErrorMessage(err, t));
     } finally {
       setSendingChannel(null);
@@ -308,14 +328,9 @@ export function PhoneAuthForm({
         return;
       }
       if (!isNewAccount && isStepTokenRefusal(err)) {
-        // H-6: the proof of the password step expired (10 minutes) or no
-        // longer matches (the password changed meanwhile). The server
-        // checked it before the code, so the code was not spent — redo the
-        // password and come back.
-        stepTokenRef.current = null;
-        loginPasswordForm.reset();
-        setStep("password");
-        showError(t.auth.passwordAgain);
+        // H-6: the server checked the proof before the code, so the code was
+        // not spent.
+        askForPasswordAgain();
         return;
       }
       showError(authErrorMessage(err, t));
