@@ -122,6 +122,9 @@ const AUTO_HIDE_MS = 3000;
 const PROGRESS_SAVE_INTERVAL_MS = 8000;
 const HUD_VISIBLE_MS = 800;
 const UP_NEXT_COUNTDOWN_SECONDS = 8;
+/** "Buffering…" with nothing arriving or moving for this long is a stall, not a slow connection. */
+const TITLE_STALL_MS = 30_000;
+const STALL_CHECK_MS = 5000;
 // Sliding cache window: how much video stays prefetched/cached around the current playback position.
 // 30 s ahead (hls.js's own default) gives a weak mobile link a real cushion before a
 // "Buffering" stall; behind the playhead only what is already cached is kept.
@@ -291,6 +294,12 @@ export function VideoPlayer({ movieId, local, onBack }: {
   const p = useSection(playText);
   const { data: onlineMovie, isLoading } = useMovie(local ? "" : movieId);
   const movie = local?.item.movie ?? onlineMovie;
+  /**
+   * The stage is on the page. Until the movie's details are in, a loader stands
+   * in its place and there is no `<video>` yet — and a subscriber's stream link
+   * can well arrive first, so whatever builds on the element is keyed on this.
+   */
+  const hasStage = !isLoading && !!movie;
   const { data: similarMovies, isLoading: isSimilarLoading } = useSimilarMovies(local ? "" : movieId);
   const { isInWatchlist, toggleWatchlist } = useLibrary();
   const { isSubscribed } = useSubscription();
@@ -446,6 +455,11 @@ export function VideoPlayer({ movieId, local, onBack }: {
    * instead of the start.
    */
   const resumePositionRef = useRef<number | null>(null);
+  // For the stall watch (below the player effect): where the current player
+  // started, whether it has had its one rebuild, and the count that asks for it.
+  const buildStartRef = useRef(0);
+  const stallRebuiltRef = useRef(false);
+  const [engineBuild, setEngineBuild] = useState(0);
   /**
    * Safari's native engine has no hls.js instance to keep a recovery budget
    * on, so its one fresh-link attempt per source is remembered here; reset
@@ -665,12 +679,14 @@ export function VideoPlayer({ movieId, local, onBack }: {
   // Set up HLS.js (or native HLS on Safari) once the real playlist URL is
   // known — and once the pre-roll ad, if any, has left the element: the ad
   // plays on this same <video> first (startAd), so building the title's
-  // engine any earlier would have the two fight over it.
+  // engine any earlier would have the two fight over it. And once that element
+  // is there at all (hasStage): a link that beat the movie's details would
+  // otherwise find nothing, and nothing would ever build the engine.
   useEffect(() => {
     const video = videoRef.current;
     const playlistUrl = streamInfo?.playlistUrl;
     const lockKey = streamInfo?.key;
-    if (!video || !playlistUrl || adStage !== "done") return;
+    if (!hasStage || !video || !playlistUrl || adStage !== "done") return;
 
     loadedFragmentCountRef.current = 0;
     // Whatever the previous source advertised is gone the moment the URL changes.
@@ -722,6 +738,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
       const autoplay = isLinkRecovery || autoplayAfterAdRef.current;
       autoplayAfterAdRef.current = false;
       const startPosition = resumePositionRef.current ?? requestedStartRef.current ?? -1;
+      buildStartRef.current = Math.max(0, startPosition);
       resumePositionRef.current = null;
       requestedStartRef.current = null;
       // A rebuild picks up the same viewing where it stopped: nothing is
@@ -827,7 +844,12 @@ export function VideoPlayer({ movieId, local, onBack }: {
             if (retryTimer) clearTimeout(retryTimer);
             retryTimer = setTimeout(() => {
               retryTimer = null;
-              if (hlsRef.current === hls) hls.startLoad();
+              if (hlsRef.current !== hls) return;
+              // startLoad() restarts pieces, never the master playlist. If that
+              // is what failed there are no levels yet, and only loadSource asks
+              // for it again; startLoad() alone would wait for ever.
+              if (hls.levels.length === 0) hls.loadSource(playlistUrl);
+              else hls.startLoad();
             }, decision.delayMs);
             return;
           case "recoverMediaError":
@@ -880,6 +902,7 @@ export function VideoPlayer({ movieId, local, onBack }: {
       const autoplay = isLinkRecovery || autoplayAfterAdRef.current;
       autoplayAfterAdRef.current = false;
       const startAt = resumePositionRef.current ?? requestedStartRef.current;
+      buildStartRef.current = startAt ?? 0;
       resumePositionRef.current = null;
       requestedStartRef.current = null;
       if (isLinkRecovery) commitMidroll(midrollRebase(midrollRef.current, startAt ?? 0));
@@ -907,8 +930,53 @@ export function VideoPlayer({ movieId, local, onBack }: {
         video.load();
       };
     }
-    // commitMidroll / startAdSchedules are stable: the keys are still the link and adStage.
-  }, [local, streamInfo?.playlistUrl, streamInfo?.key, refetchStreamLink, adStage, commitMidroll, startAdSchedules]);
+    // commitMidroll / startAdSchedules are stable: the keys are still the link and adStage
+    // (and hasStage, the element arriving; engineBuild, the stall watch asking for a fresh player).
+  }, [hasStage, local, streamInfo?.playlistUrl, streamInfo?.key, refetchStreamLink, adStage, commitMidroll, startAdSchedules, engineBuild]);
+
+  /**
+   * Nobody is left on "Buffering…" for good, whatever stopped it (a request
+   * that never answers, a player that gave up without saying so). With nothing
+   * arriving or moving for TITLE_STALL_MS the player is built afresh where it
+   * stopped; if that one stalls too, the error screen says so. A slow
+   * connection keeps delivering pieces, so it is left alone. The ad has its own
+   * watch (PREROLL_STALL_MS).
+   */
+  const waitingOnTitle = (isBuffering || adHandoff) && !adPlaying && !breakActive && playbackFailure === null;
+  useEffect(() => {
+    if (!waitingOnTitle) return;
+    const progress = () => {
+      const video = videoRef.current;
+      if (!video) return "";
+      const held = video.buffered;
+      const heldTo = held.length ? held.end(held.length - 1) : 0;
+      return `${loadedFragmentCountRef.current}|${heldTo}|${video.currentTime}`;
+    };
+    let last = progress();
+    let movedAt = Date.now();
+    const watch = setInterval(() => {
+      const video = videoRef.current;
+      const now = progress();
+      if (!video || video.ended || now !== last) {
+        last = now;
+        movedAt = Date.now();
+        return;
+      }
+      if (Date.now() - movedAt < TITLE_STALL_MS) return;
+      clearInterval(watch);
+      if (stallRebuiltRef.current) {
+        hlsRef.current?.destroy();
+        setPlaybackFailure(local ? "media" : "network");
+        return;
+      }
+      stallRebuiltRef.current = true;
+      resumePositionRef.current = video.currentTime || buildStartRef.current;
+      setIsBuffering(false);
+      setAdHandoffFor(null);
+      setEngineBuild((build) => build + 1);
+    }, STALL_CHECK_MS);
+    return () => clearInterval(watch);
+  }, [waitingOnTitle, local]);
 
   // Sync volume/speed to the actual media element.
   useEffect(() => {
@@ -1031,7 +1099,6 @@ export function VideoPlayer({ movieId, local, onBack }: {
   // down to the episodes is not looking at it), kept for the whole viewing so
   // a corner showing knows it from its first frame. The observer only calls
   // back when the half-way line is crossed.
-  const hasStage = !isLoading && !!movie;
   useEffect(() => {
     const stage = containerRef.current;
     if (!hasStage || !stage || typeof IntersectionObserver === "undefined") return;
