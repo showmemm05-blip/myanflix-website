@@ -14,13 +14,28 @@ import { mediaText } from "@/lib/i18n/sections/media";
 import { searchText } from "@/lib/i18n/sections/search";
 import { shellText } from "@/lib/i18n/sections/shell";
 import { CategoryTile, CategoryTileGrid, useNearCategory } from "./CategoryTile";
-import { MovieCard } from "./MovieCard";
-import { genreViewHref, useCatalogCategories, useMovieRow, type CatalogCategory } from "./media-data";
+import { MovieCard, SeriesCard } from "./MovieCard";
+import { genreViewHref, useCatalogCategories, useMovieRow, useSeriesRow, type CatalogCategory } from "./media-data";
 
 const FEATURED_COUNT = 4;
 
+/** Movies and series together — what decides a category's place on this page. */
+const titleCount = (category: CatalogCategory) => (category.movieCount ?? 0) + (category.seriesCount ?? 0);
+
+/** A category holding only series opens on Series: its Movies side is empty. */
+const seriesOnly = (category: CatalogCategory) => !category.movieCount && Boolean(category.seriesCount);
+
 function pickHref(category: CatalogCategory) {
-  return genreViewHref("movies", { categoryId: category.id, name: category.name, fromBrowse: true });
+  return genreViewHref(seriesOnly(category) ? "series" : "movies", { categoryId: category.id, name: category.name, fromBrowse: true });
+}
+
+/** "1 movie · 2 series", a zero part left out. */
+function useTitlesText() {
+  const m = useSection(mediaText);
+  return ({ movieCount = 0, seriesCount = 0 }: CatalogCategory) =>
+    [movieCount ? m.movieCount(movieCount) : null, seriesCount ? m.seriesCount(seriesCount) : null]
+      .filter(Boolean)
+      .join(" · ") || m.movieCount(0);
 }
 
 export function CategoriesBrowse() {
@@ -29,8 +44,9 @@ export function CategoriesBrowse() {
   const sx = useSection(searchText);
   const { isAuthenticated, isLoading } = useAuth();
   const query = useCatalogCategories(isAuthenticated);
+  const titlesText = useTitlesText();
   const ordered = [...(query.data ?? [])].sort((a, b) =>
-    (b.movieCount ?? 0) - (a.movieCount ?? 0) || a.name.localeCompare(b.name),
+    titleCount(b) - titleCount(a) || a.name.localeCompare(b.name),
   );
   const featured = ordered.filter((category) => (category.movieCount ?? 0) > 0).slice(0, FEATURED_COUNT);
   const featuredIds = new Set(featured.map((category) => category.id));
@@ -76,9 +92,9 @@ export function CategoriesBrowse() {
               <h2 className="mb-3 text-section-title">{sx.moreCategories}</h2>
               <CategoryTileGrid wide>
                 {more.map((category) => (
-                  <CategoryTile key={category.id} kind="movies" layout="browse" item={{
-                    key: `category:${category.id}`, label: category.name, count: category.movieCount,
-                    art: { categoryId: category.id }, href: pickHref(category),
+                  <CategoryTile key={category.id} kind={seriesOnly(category) ? "series" : "movies"} layout="browse" item={{
+                    key: `category:${category.id}`, label: category.name, count: titleCount(category),
+                    countText: titlesText(category), art: { categoryId: category.id }, href: pickHref(category),
                   }} />
                 ))}
               </CategoryTileGrid>
@@ -91,13 +107,15 @@ export function CategoriesBrowse() {
 }
 
 function FeaturedCategory({ category }: { category: CatalogCategory }) {
-  const m = useSection(mediaText);
   const s = useSection(shellText);
   const { ref, near } = useNearCategory();
   const href = pickHref(category);
+  const titlesText = useTitlesText();
   const shelf = useMovieRow("category-browse", { categoryId: category.id, limit: 10 }, near);
   const movies = shelf.data ?? [];
-  const first = movies[0];
+  const seriesShelf = useSeriesRow("category-browse", { categoryId: category.id, limit: 10 }, near && Boolean(category.seriesCount));
+  const series = seriesShelf.data ?? [];
+  const first = movies[0] ?? series[0];
 
   return (
     <section ref={ref}>
@@ -105,16 +123,17 @@ function FeaturedCategory({ category }: { category: CatalogCategory }) {
         <Artwork src={first?.coverUrl ?? first?.posterUrl} seed={category.name} variant="landscape" sizes="95vw" />
         <span aria-hidden className="absolute inset-0 bg-linear-to-r from-black/90 via-black/55 to-black/10" />
         <div className="relative min-w-0">
-          <p className="text-sm font-semibold text-white/80">{m.movieCount(category.movieCount ?? 0)}</p>
+          <p className="text-sm font-semibold text-white/80">{titlesText(category)}</p>
           <h2 className="text-section-title font-black">{category.name}</h2>
           {category.description && <p className="mt-1 line-clamp-2 max-w-[46ch] text-sm text-white/85">{category.description}</p>}
         </div>
         <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-white/20"><ArrowRight size={20} aria-hidden /></span>
       </Link>
-      {shelf.isLoading ? <div className="-mx-gutter mt-2"><RowSkeleton /></div> : movies.length > 0 && (
+      {shelf.isLoading ? <div className="-mx-gutter mt-2"><RowSkeleton /></div> : movies.length + series.length > 0 && (
         <div className="-mx-gutter mt-2">
           <Row title={<span className="sr-only">{category.name}</span>} headingLevel="h3" arrows={false}>
             {movies.map((movie) => <MovieCard key={movie.id} movie={movie} layout="rail" />)}
+            {series.map((show) => <SeriesCard key={show.id} series={show} layout="rail" />)}
             <Link href={href} prefetch={false} className="flex min-h-24 w-28 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl bg-raised text-center text-sm font-bold">
               <ArrowRight size={20} aria-hidden />{s.seeAll}
             </Link>

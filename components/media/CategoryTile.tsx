@@ -87,6 +87,8 @@ export interface CategoryTileItem {
   label: string;
   href: string;
   count?: number;
+  /** Said instead of the kind's own count line (a tile counting movies and series). */
+  countText?: string;
   art?: CategoryArt;
   aliases?: string[];
   emptyFallback?: CategoryTileItem;
@@ -104,6 +106,7 @@ export function CategoryTile({ item, kind, selectedKey, onPick, layout = "tall",
   const art = useCategoryArt(kind, item.art, near && item.count !== 0);
   const countLabel = useCategoryCountLabel(kind);
   const total = kind === "movies" ? item.count ?? art.data?.total : art.data?.total ?? item.count;
+  const countText = item.countText ?? (total === undefined ? undefined : countLabel(total));
 
   if (hideEmpty && total === 0) {
     return item.emptyFallback ? <CategoryTile item={item.emptyFallback} kind={kind} selectedKey={selectedKey} onPick={onPick} /> : null;
@@ -139,7 +142,7 @@ export function CategoryTile({ item, kind, selectedKey, onPick, layout = "tall",
         ) : !picture && <Icon aria-hidden size={44} className="absolute -right-1 -bottom-1 text-white/14" />}
         <span className={cn("relative min-w-0 flex-1 wrap-anywhere", selected && layout !== "all" && "pr-5")}>
           <span className="block text-[17px] leading-snug font-extrabold">{item.label}</span>
-          {total !== undefined && <span className="mt-0.5 block text-xs font-semibold text-white/80 nums">{countLabel(total)}</span>}
+          {countText !== undefined && <span className="mt-0.5 block text-xs font-semibold text-white/80 nums">{countText}</span>}
         </span>
         {selected && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-inset ring-white" />}
         {selected ? (

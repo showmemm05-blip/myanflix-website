@@ -57,6 +57,8 @@ export interface CatalogCategory {
   name: string;
   description?: string | null;
   movieCount?: number;
+  /** Series in the category. */
+  seriesCount?: number;
 }
 
 /**
